@@ -60,12 +60,20 @@ def solve_pair(pc1: torch.Tensor, pc2: torch.Tensor, *,
                warmup: int = 200, knn: int = 16,
                lam_arap: float = 1.0, lam_logk: float = 1e-2, lam_smooth: float = 0.1,
                stiff_kw: Optional[dict] = None, seed: Optional[int] = None,
+               trace_fn=None,
                ) -> Tuple[torch.Tensor, Optional[torch.Tensor], Dict[str, float]]:
     """Fit NSFP (and optionally the StiffnessMLP) on one pair.
 
     pc1 (N,3), pc2 (M,3), on the device to run on (pytorch3d's knn wants CUDA
     float32). Returns (flow (N,3), stiffness (N,) or None, stats). The flow and
     stiffness returned are from the best step, as in NSFP's solver.
+
+    trace_fn, if given, is called once per iteration as
+        trace_fn(it, loss, loss_nsfp, flow, logk)
+    purely for observation -- it CANNOT influence which step is selected, and
+    this function still never sees the ground-truth flow. eval_flow.py uses it
+    to measure how far the loss-selected step is from the lowest-EPE step.
+    A new pair is signalled by it == 0.
     """
     if seed is not None:
         torch.manual_seed(seed)
@@ -125,6 +133,10 @@ def solve_pair(pc1: torch.Tensor, pc2: torch.Tensor, *,
                 best_diag = dict(diag, nsfp_loss=loss_nsfp)
             if stopper.step(loss.detach()):
                 break
+
+        if trace_fn is not None:
+            trace_fn(it, loss.item(), loss_nsfp, (p1_def - p1)[0].detach(),
+                     None if logk is None else logk.detach())
 
         loss.backward()
         opt.step()

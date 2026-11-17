@@ -1,10 +1,10 @@
 # code mostly copied from pytorch3d
 
-from typing import Union
+from typing import Optional, Union
 import torch
 import torch.nn.functional as F
-from pytorch3d.pytorch3d.ops.knn import knn_gather, knn_points
-from pytorch3d.pytorch3d.structures.pointclouds import Pointclouds
+from pytorch3d.ops.knn import knn_gather, knn_points
+from pytorch3d.structures.pointclouds import Pointclouds
 
 
 def _validate_chamfer_reduction_inputs(
@@ -72,6 +72,7 @@ def my_chamfer_fn(
     weights=None,
     batch_reduction: Union[str, None] = "mean",
     point_reduction: str = "mean",
+    dist_thd: Optional[float] = 2,
 ):
     """
     Chamfer distance between two pointclouds x and y.
@@ -95,6 +96,17 @@ def my_chamfer_fn(
             batch, can be one of ["mean", "sum"] or None.
         point_reduction: Reduction operation to apply for the loss across the
             points, can be one of ["mean", "sum"].
+        dist_thd: Truncation threshold for the Chamfer terms. Compared against
+            SQUARED nearest-neighbour distances (knn_points returns squared
+            distances), so dist_thd=2 truncates at sqrt(2) in whatever units
+            the clouds carry -- NOT 2 units. Pairs at or beyond it contribute
+            0. Pass None to disable truncation entirely.
+
+            NOTE on units: joint_nsfp.py --scale rescales the clouds (default
+            100, metres -> centimetres), and this threshold does NOT follow it.
+            At scale=100 a threshold of 2 truncates every match beyond 1.41 cm,
+            which silently zeroes real correspondences in this dataset. Set it
+            deliberately or leave it None.
 
     Returns:
         2-element tuple containing
@@ -150,10 +162,13 @@ def my_chamfer_fn(
     cham_x = x_nn.dists[..., 0]  # (N, P1)
     cham_y = y_nn.dists[..., 0]  # (N, P2)
     
-    # NOTE: truncated Chamfer distance.
-    dist_thd = 2
-    x_mask[cham_x >= dist_thd] = True
-    y_mask[cham_y >= dist_thd] = True
+    # NOTE: truncated Chamfer distance. Was hardcoded to 2 here; it is now a
+    # parameter so callers can disable it (None) or match it to their scale.
+    # x_mask / y_mask already carry the length-padding mask, so the zeroing
+    # below must run whether or not truncation is active.
+    if dist_thd is not None:
+        x_mask[cham_x >= dist_thd] = True
+        y_mask[cham_y >= dist_thd] = True
     cham_x[x_mask] = 0.0
     cham_y[y_mask] = 0.0
 
