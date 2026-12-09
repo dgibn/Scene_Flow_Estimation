@@ -1,0 +1,14 @@
+# conda env lives in the repo (env/) -- never track it
+env/
+envs/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# local data roots / outputs
+synthetic_d360/
+*.log
+logs/
