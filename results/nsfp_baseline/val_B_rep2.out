@@ -1,0 +1,156 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-12-07T15:42:16-05:00
+host      : d3169
+slurm job : 12473140
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 08b306c
+dirty     :  M eval_flow.py  M joint_nsfp.py ?? CLAUDE.md ?? baselines/ ?? notes/ ?? results/nsfp_baseline/ 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --arms nsfp --max-pairs 128 --iters 5000 --weight-decay 1e-4 --out results/nsfp_baseline/val_B_paper_rep2.json
+=====================================
+                                     this-pair EPE (m)  running EPE (m)  running nsfp  
+    #  pair                               nsfp |     nsfp   acc5r   th_mv
+    1  046-sponge/episode_6/f0225      0.00049 |  0.00049   0.012   0.190
+    2  090-sloth/episode_7/f0373       0.00277 |  0.00163   0.011   0.250
+    3  046-sponge/episode_7/f0247      0.00069 |  0.00132   0.007   0.287
+    4  117-bubble-wrap-cloth/episode_  0.00103 |  0.00124   0.011   0.250
+    5  062-banana/episode_1/f0186      0.00075 |  0.00114   0.024   0.229
+    6  118-envelope-cloth/episode_8/f  0.00139 |  0.00118   0.033   0.206
+    7  129-pack-coaster-cloth/episode  0.00095 |  0.00115   0.029   0.243
+    8  010-orange-cloth/episode_4/f01  0.00192 |  0.00125   0.025   0.262
+    9  010-orange-cloth/episode_3/f02  0.00265 |  0.00140   0.023   0.282
+   10  005-thread/episode_1/f0128      0.00040 |  0.00130   0.048   0.261
+   11  118-envelope-cloth/episode_3/f  0.00074 |  0.00125   0.046   0.255
+   12  046-sponge/episode_3/f0269      0.00045 |  0.00118   0.042   0.260
+   13  118-envelope-cloth/episode_9/f  0.00050 |  0.00113   0.040   0.259
+   14  090-sloth/episode_7/f0268       0.00179 |  0.00118   0.038   0.291
+   15  062-banana/episode_9/f0144      0.00253 |  0.00127   0.035   0.305
+   16  063-flower/episode_9/f0171      0.00104 |  0.00125   0.037   0.297
+   17  117-bubble-wrap-cloth/episode_  0.00181 |  0.00129   0.037   0.295
+   18  063-flower/episode_7/f0119      0.00170 |  0.00131   0.035   0.300
+   19  005-thread/episode_7/f0173      0.00044 |  0.00126   0.061   0.283
+   20  005-thread/episode_2/f0182      0.00039 |  0.00122   0.060   0.280
+   21  063-flower/episode_1/f0070      0.00060 |  0.00119   0.057   0.282
+   22  129-pack-coaster-cloth/episode  0.00089 |  0.00118   0.055   0.275
+   23  129-pack-coaster-cloth/episode  0.00038 |  0.00114   0.077   0.262
+   24  062-banana/episode_7/f0109      0.00070 |  0.00112   0.084   0.251
+   25  090-sloth/episode_7/f0253       0.00294 |  0.00120   0.081   0.255
+   26  010-orange-cloth/episode_9/f02  0.00262 |  0.00125   0.078   0.268
+   27  090-sloth/episode_6/f0195       0.00293 |  0.00131   0.075   0.296
+   28  090-sloth/episode_1/f0236       0.00255 |  0.00136   0.073   0.317
+   29  129-pack-coaster-cloth/episode  0.00080 |  0.00134   0.070   0.317
+   30  062-banana/episode_1/f0209      0.00101 |  0.00133   0.070   0.318
+   31  062-banana/episode_4/f0201      0.00076 |  0.00131   0.070   0.317
+   32  046-sponge/episode_8/f0263      0.00050 |  0.00128   0.068   0.320
+   33  046-sponge/episode_1/f0235      0.00064 |  0.00126   0.066   0.319
+   34  129-pack-coaster-cloth/episode  0.00071 |  0.00125   0.065   0.317
+   35  117-bubble-wrap-cloth/episode_  0.00133 |  0.00125   0.064   0.316
+   36  005-thread/episode_0/f0144      0.00133 |  0.00125   0.067   0.320
+   37  005-thread/episode_8/f0186      0.00237 |  0.00128   0.068   0.317
+   38  063-flower/episode_0/f0224      0.00063 |  0.00127   0.068   0.310
+   39  129-pack-coaster-cloth/episode  0.00081 |  0.00125   0.066   0.312
+   40  063-flower/episode_4/f0125      0.00047 |  0.00123   0.065   0.312
+   41  063-flower/episode_6/f0192      0.00089 |  0.00123   0.065   0.309
+   42  117-bubble-wrap-cloth/episode_  0.00130 |  0.00123   0.064   0.311
+   43  063-flower/episode_8/f0022      0.00022 |  0.00120   0.062   0.311
+   44  090-sloth/episode_2/f0206       0.00158 |  0.00121   0.061   0.311
+   45  129-pack-coaster-cloth/episode  0.00099 |  0.00121   0.070   0.305
+   46  010-orange-cloth/episode_1/f02  0.00098 |  0.00120   0.068   0.304
+   47  005-thread/episode_8/f0165      0.00052 |  0.00119   0.075   0.296
+   48  117-bubble-wrap-cloth/episode_  0.00073 |  0.00118   0.073   0.296
+   49  118-envelope-cloth/episode_6/f  0.00055 |  0.00117   0.072   0.297
+   50  063-flower/episode_5/f0167      0.00102 |  0.00116   0.072   0.293
+   51  117-bubble-wrap-cloth/episode_  0.00148 |  0.00117   0.070   0.300
+   52  010-orange-cloth/episode_9/f04  0.00236 |  0.00119   0.069   0.300
+   53  117-bubble-wrap-cloth/episode_  0.00170 |  0.00120   0.068   0.309
+   54  117-bubble-wrap-cloth/episode_  0.00071 |  0.00119   0.067   0.309
+   55  090-sloth/episode_6/f0189       0.00262 |  0.00122   0.066   0.324
+   56  118-envelope-cloth/episode_4/f  0.00064 |  0.00121   0.065   0.323
+   57  090-sloth/episode_9/f0138       0.00310 |  0.00124   0.064   0.322
+   58  010-orange-cloth/episode_3/f02  0.00311 |  0.00127   0.063   0.326
+   59  090-sloth/episode_4/f0174       0.00205 |  0.00129   0.062   0.327
+   60  063-flower/episode_1/f0246      0.00034 |  0.00127   0.061   0.327
+   61  005-thread/episode_6/f0224      0.00068 |  0.00126   0.064   0.323
+   62  046-sponge/episode_3/f0185      0.00037 |  0.00125   0.063   0.321
+   63  046-sponge/episode_3/f0288      0.00056 |  0.00124   0.062   0.320
+   64  129-pack-coaster-cloth/episode  0.00190 |  0.00125   0.065   0.319
+   65  046-sponge/episode_0/f0276      0.00048 |  0.00123   0.065   0.318
+   66  005-thread/episode_4/f0109      0.00053 |  0.00122   0.068   0.314
+   67  090-sloth/episode_9/f0170       0.00188 |  0.00123   0.067   0.311
+   68  090-sloth/episode_8/f0203       0.00219 |  0.00125   0.067   0.308
+   69  010-orange-cloth/episode_1/f01  0.00168 |  0.00125   0.066   0.309
+   70  117-bubble-wrap-cloth/episode_  0.00188 |  0.00126   0.065   0.314
+   71  046-sponge/episode_1/f0280      0.00098 |  0.00126   0.064   0.312
+   72  062-banana/episode_9/f0172      0.00098 |  0.00125   0.064   0.313
+   73  090-sloth/episode_3/f0049       0.00175 |  0.00126   0.063   0.312
+   74  129-pack-coaster-cloth/episode  0.00158 |  0.00127   0.062   0.311
+   75  005-thread/episode_2/f0093      0.00046 |  0.00126   0.069   0.306
+   76  062-banana/episode_8/f0139      0.00080 |  0.00125   0.069   0.303
+   77  010-orange-cloth/episode_2/f02  0.00102 |  0.00125   0.068   0.303
+   78  129-pack-coaster-cloth/episode  0.00068 |  0.00124   0.067   0.303
+   79  010-orange-cloth/episode_4/f03  0.00226 |  0.00125   0.067   0.306
+   80  046-sponge/episode_8/f0261      0.00032 |  0.00124   0.066   0.306
+   81  010-orange-cloth/episode_2/f02  0.00199 |  0.00125   0.065   0.310
+   82  062-banana/episode_3/f0101      0.00116 |  0.00125   0.064   0.310
+   83  090-sloth/episode_2/f0131       0.00198 |  0.00126   0.063   0.310
+   84  062-banana/episode_8/f0121      0.00075 |  0.00125   0.064   0.307
+   85  063-flower/episode_3/f0173      0.00040 |  0.00124   0.063   0.307
+   86  118-envelope-cloth/episode_7/f  0.00107 |  0.00124   0.063   0.306
+   87  062-banana/episode_6/f0144      0.00071 |  0.00123   0.062   0.305
+   88  090-sloth/episode_5/f0142       0.00289 |  0.00125   0.062   0.305
+   89  010-orange-cloth/episode_3/f04  0.00199 |  0.00126   0.061   0.309
+   90  010-orange-cloth/episode_0/f01  0.00225 |  0.00127   0.060   0.309
+   91  062-banana/episode_5/f0251      0.00071 |  0.00127   0.060   0.308
+   92  010-orange-cloth/episode_4/f02  0.00201 |  0.00127   0.059   0.309
+   93  010-orange-cloth/episode_9/f03  0.00182 |  0.00128   0.059   0.311
+   94  005-thread/episode_5/f0142      0.00094 |  0.00128   0.059   0.309
+   95  118-envelope-cloth/episode_9/f  0.00125 |  0.00128   0.059   0.306
+   96  118-envelope-cloth/episode_9/f  0.00121 |  0.00127   0.060   0.306
+   97  046-sponge/episode_1/f0251      0.00073 |  0.00127   0.060   0.306
+   98  118-envelope-cloth/episode_7/f  0.00175 |  0.00127   0.060   0.304
+   99  117-bubble-wrap-cloth/episode_  0.00053 |  0.00127   0.059   0.304
+  100  010-orange-cloth/episode_0/f01  0.00146 |  0.00127   0.059   0.305
+  101  063-flower/episode_3/f0102      0.00079 |  0.00126   0.058   0.306
+  102  117-bubble-wrap-cloth/episode_  0.00211 |  0.00127   0.058   0.305
+  103  010-orange-cloth/episode_8/f01  0.00221 |  0.00128   0.057   0.308
+  104  010-orange-cloth/episode_0/f03  0.00187 |  0.00129   0.056   0.308
+  105  117-bubble-wrap-cloth/episode_  0.00229 |  0.00130   0.056   0.308
+  106  010-orange-cloth/episode_6/f03  0.00194 |  0.00130   0.056   0.309
+  107  118-envelope-cloth/episode_3/f  0.00060 |  0.00130   0.055   0.309
+  108  129-pack-coaster-cloth/episode  0.00064 |  0.00129   0.055   0.308
+  109  005-thread/episode_8/f0180      0.00057 |  0.00128   0.056   0.304
+  110  005-thread/episode_6/f0129      0.00129 |  0.00128   0.056   0.304
+  111  117-bubble-wrap-cloth/episode_  0.00072 |  0.00128   0.056   0.302
+  112  090-sloth/episode_3/f0036       0.00253 |  0.00129   0.056   0.304
+  113  005-thread/episode_4/f0151      0.00038 |  0.00128   0.057   0.303
+  114  063-flower/episode_1/f0167      0.00084 |  0.00128   0.058   0.301
+  115  046-sponge/episode_1/f0297      0.00077 |  0.00127   0.058   0.301
+  116  062-banana/episode_9/f0134      0.00059 |  0.00127   0.057   0.301
+  117  118-envelope-cloth/episode_9/f  0.00144 |  0.00127   0.057   0.300
+  118  063-flower/episode_8/f0078      0.00068 |  0.00126   0.056   0.302
+  119  010-orange-cloth/episode_3/f02  0.00260 |  0.00127   0.056   0.302
+  120  005-thread/episode_1/f0110      0.00323 |  0.00129   0.056   0.308
+  121  129-pack-coaster-cloth/episode  0.00366 |  0.00131   0.056   0.309
+  122  062-banana/episode_9/f0086      0.00107 |  0.00131   0.055   0.309
+  123  046-sponge/episode_7/f0217      0.00056 |  0.00130   0.055   0.310
+  124  063-flower/episode_0/f0232      0.00100 |  0.00130   0.055   0.308
+  125  062-banana/episode_2/f0113      0.00134 |  0.00130   0.056   0.306
+  126  062-banana/episode_5/f0108      0.00086 |  0.00130   0.055   0.308
+  127  062-banana/episode_3/f0251      0.00035 |  0.00129   0.055   0.308
+  128  005-thread/episode_8/f0129      0.00163 |  0.00129   0.054   0.308
+
+=== val  (128 pairs, 2048 pts, gap 5, 261s) ===
+arm                EPE (m)   Acc1mm   Acc2mm   theta  th_mov  Acc5rel  Acc10rel   Acc5  Acc10  degen
+----------------------------------------------------------------------------------------------------
+nsfp               0.00129    0.570    0.799   0.575   0.308    0.054     0.140  1.000  1.000  0.000
+
+  points: 262,144   moving (>0.001 m): 67.7% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  Acc1mm/Acc2mm = fraction of points with EPE under 1 mm / 2 mm (absolute only).
+  NOTE: the NSFP-standard Acc5/Acc10 (0.05/0.1 m) are saturated for nsfp;
+        they are kept only so the numbers stay comparable with the NSFP paper.
+
+wrote results/nsfp_baseline/val_B_paper_rep2.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_val_12473140_20261207_154216.log

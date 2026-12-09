@@ -56,6 +56,7 @@ def solve_pair(pc1: torch.Tensor, pc2: torch.Tensor, *,
                hidden_units: int = 128, layer_size: int = 8, act_fn: str = "relu",
                backward_flow: bool = True,
                early_patience: int = 30, min_delta: float = 1e-4,
+               weight_decay: float = 0.0,
                dist_thd: Optional[float] = None,
                warmup: int = 200, knn: int = 16,
                lam_arap: float = 1.0, lam_logk: float = 1e-2, lam_smooth: float = 0.1,
@@ -82,10 +83,16 @@ def solve_pair(pc1: torch.Tensor, pc2: torch.Tensor, *,
     p2 = pc2[None].contiguous()
 
     net = Neural_Prior(filter_size=hidden_units, act_fn=act_fn, layer_size=layer_size).to(dev)
-    groups = [{"params": net.parameters(), "lr": lr}]
+    # weight_decay applies to the flow networks only (never the StiffnessMLP).
+    # Upstream optimization.py builds Adam(weight_decay=0) but its param groups
+    # carry options.weight_decay=1e-4, which overrides it -- so stock NSFP with
+    # --backward_flow (always on there) runs Adam L2 1e-4. Default 0 here keeps
+    # earlier results reproducible; pass 1e-4 for the paper configuration.
+    groups = [{"params": net.parameters(), "lr": lr, "weight_decay": weight_decay}]
     if backward_flow:
         net_inv = copy.deepcopy(net)
-        groups.append({"params": net_inv.parameters(), "lr": lr})
+        groups.append({"params": net_inv.parameters(), "lr": lr,
+                       "weight_decay": weight_decay})
     if stiffness:
         stiff = StiffnessMLP(**(stiff_kw or {})).to(dev)
         groups.append({"params": stiff.parameters(), "lr": stiff_lr})
