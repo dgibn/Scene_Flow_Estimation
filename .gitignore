@@ -12,3 +12,6 @@ __pycache__/
 synthetic_d360/
 *.log
 logs/
+
+# local clones of upstream baselines (not part of this repo)
+baselines/

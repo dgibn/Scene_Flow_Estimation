@@ -86,7 +86,29 @@ STIFFNESS METRIC  (synthetic data only)
     `none` reports rmse_log_raw only.
 
     Real Deform360 has no stiffness ground truth, so on --split val/test the
-    stiffness block is skipped and only k percentiles are reported.
+    RMSE block above is skipped.  Instead (the `stiffness_formula` block):
+
+
+STIFFNESS FROM THE FORMULA  (real data, joint arm)
+
+    Per point, minimising k*E_arap - mu*log k gives  k = mu / E_arap,
+    mu = lam_logk / lam_arap.  On real data the dataset's flow is EXACT, so the
+    formula evaluated on the GT flow is the best stiffness that formula can ever
+    produce.  That is the reference.  Per pair, on moving points (||gt|| >
+    --motion-thresh), with E_arap = stiffness_mlp.arap_energy on pc1's kNN graph
+    (--knn), exactly as the penalty computes it:
+
+      k_gt        mu / E_arap(pc1, pc1 + flow_gt)      reference (oracle flow)
+      k_joint     the joint arm's StiffnessMLP output   the method
+      k_nsfp      mu / E_arap(pc1, pc1 + flow_nsfp)    formula post hoc on the
+                                                       baseline's flow
+
+    and each estimate is scored against k_gt with stiffness_metrics() (k_gt in
+    the role of E): spearman, rmse_log after the one-offset alignment, and
+    slope.  NOTE k_gt is itself only "strain-inverse", not a material property
+    -- stiffness_sanity.py measured its temporal self-consistency at rho 0.305.
+    This block measures how well each estimate recovers the formula, not the
+    material.  Per-class median log10 k_* is reported for the class ordering.
 """
 
 from __future__ import annotations
@@ -377,6 +399,85 @@ def stiffness_pooled(records: List[Dict], align: str) -> Dict:
     return out
 
 
+def formula_k(pc1_m: torch.Tensor, flow_m: torch.Tensor, nbr: torch.Tensor,
+              norm: torch.Tensor, mu: float) -> np.ndarray:
+    """k = mu / E_arap for the deformation pc1 -> pc1 + flow. (N,) numpy.
+    E_arap is normalised by the mean squared edge length, so units cancel."""
+    from stiffness_mlp import arap_energy
+    E = arap_energy(pc1_m, pc1_m + flow_m, nbr, norm)
+    return (mu / E.clamp_min(EPS)).double().numpy()
+
+
+def stiffness_formula_record(pc1_m: torch.Tensor, gt_m: torch.Tensor,
+                             k_joint: Optional[np.ndarray],
+                             flow_nsfp_m: Optional[torch.Tensor],
+                             sel: np.ndarray, knn: int, mu: float) -> Dict:
+    """Score the joint arm's k (and the formula on NSFP's flow) against the
+    formula on the exact GT flow. See the module docstring."""
+    from stiffness_mlp import edge_norm, knn_graph
+    nbr = knn_graph(pc1_m, knn)
+    norm = edge_norm(pc1_m, nbr)
+    k_gt = formula_k(pc1_m, gt_m, nbr, norm, mu)[sel]
+    out: Dict = {"n_points": int(sel.sum()), "mu": mu,
+                 "log10k_median": {"gt": float(np.median(np.log10(k_gt)))}}
+    ests = {}
+    if k_joint is not None:
+        ests["joint"] = np.asarray(k_joint, np.float64)[sel]
+    if flow_nsfp_m is not None:
+        ests["nsfp_formula"] = formula_k(pc1_m, flow_nsfp_m, nbr, norm, mu)[sel]
+    for name, k in ests.items():
+        m = stiffness_metrics(k, k_gt, align="pair")
+        out[name] = {key: m.get(key, float("nan"))
+                     for key in ("spearman", "rmse_log", "slope", "r2")}
+        out["log10k_median"][name] = float(np.median(np.log10(k)))
+        if name == "joint":
+            q = np.percentile(k, [5, 50, 95])
+            out[name]["k_p05_p50_p95"] = [float(x) for x in q]
+            # StiffnessMLP squashes log k into [-4, 4] (log_range): points at
+            # the bound carry no ordering information.
+            out[name]["frac_at_bound"] = float((np.abs(np.log(k)) > 0.99 * 4.0).mean())
+    return out
+
+
+def stiffness_formula_pooled(records: List[Dict]) -> Dict:
+    rows = [r["stiffness_formula"] for r in records if r.get("stiffness_formula")]
+    if not rows:
+        return {}
+    out: Dict = {"n_pairs": len(rows), "mu": rows[0]["mu"]}
+    for est in ("joint", "nsfp_formula"):
+        if not any(est in r for r in rows):
+            continue
+        out[est] = {}
+        for key in ("spearman", "rmse_log", "slope", "r2", "frac_at_bound"):
+            if not all(key in r[est] for r in rows if est in r):
+                continue
+            v = np.array([r[est][key] for r in rows if est in r], float)
+            v = v[np.isfinite(v)]
+            out[est][key] = float(v.mean()) if v.size else float("nan")
+            out[est][key + "_se"] = (float(v.std(ddof=1) / math.sqrt(v.size))
+                                     if v.size > 1 else float("nan"))
+    by_cls: Dict[str, Dict[str, List[float]]] = {}
+    for r in records:
+        sf = r.get("stiffness_formula")
+        if not sf:
+            continue
+        d = by_cls.setdefault(r["cls"], {})
+        for est, v in sf["log10k_median"].items():
+            d.setdefault(est, []).append(v)
+    out["per_class_log10k"] = {
+        c: {est: float(np.median(v)) for est, v in d.items()} | {"n_pairs": len(d["gt"])}
+        for c, d in sorted(by_cls.items())}
+    # class-level ordering agreement with the GT-flow formula
+    cls = list(out["per_class_log10k"])
+    if len(cls) >= 3:
+        g = np.array([out["per_class_log10k"][c]["gt"] for c in cls])
+        for est in ("joint", "nsfp_formula"):
+            if all(est in out["per_class_log10k"][c] for c in cls):
+                e = np.array([out["per_class_log10k"][c][est] for c in cls])
+                out.setdefault(est, {})["class_spearman"] = _spearman(e, g)
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # evaluation
 # --------------------------------------------------------------------------- #
@@ -533,6 +634,7 @@ def evaluate(args) -> Dict:
 
     solve_kw = dict(device=dev, iters=args.iters, early_patience=args.early_patience,
                     min_delta=args.min_delta, dist_thd=args.dist_thd,
+                    weight_decay=args.weight_decay,
                     warmup=args.warmup, lr=args.lr, stiff_lr=args.stiff_lr,
                     lam_arap=args.lam_arap, lam_logk=args.lam_logk,
                     lam_smooth=args.lam_smooth, knn=args.knn, seed=args.seed)
@@ -551,6 +653,7 @@ def evaluate(args) -> Dict:
                 "iters": args.iters, "warmup": args.warmup, "lr": args.lr,
                 "stiff_lr": args.stiff_lr, "early_patience": args.early_patience,
                 "min_delta": args.min_delta, "dist_thd": args.dist_thd,
+                "weight_decay": args.weight_decay,
                 "lam_arap": args.lam_arap, "lam_logk": args.lam_logk,
                 "lam_smooth": args.lam_smooth, "knn": args.knn,
                 "motion_thresh": args.motion_thresh, "seed": args.seed,
@@ -567,6 +670,7 @@ def evaluate(args) -> Dict:
             },
             "flow": {a: accs[a].result() for a in arms},
             "stiffness": stiffness_pooled(records, args.stiff_align),
+            "stiffness_formula": stiffness_formula_pooled(records),
             "pairs": [{k: v for k, v in r.items() if not k.startswith("_")}
                       for r in records],
         }
@@ -634,7 +738,12 @@ def evaluate(args) -> Dict:
 
         for j, i in enumerate(need):
             rec = {"cls": keys[i][0], "episode": keys[i][1], "frame": keys[i][2],
-                   "flow": {}}
+                   "flow": {},
+                   # where each fit stopped / which step it returned -- says
+                   # whether early stopping, not --iters, ended the fit
+                   "fit": {a: {"iters": int(stats[a][j]["iters"]),
+                               "best_iter": int(stats[a][j]["best_iter"])}
+                           for a in stats}}
             for a in arms:
                 rec["flow"][a] = flow_metrics_once(preds[a][j:j + 1], gt[j:j + 1],
                                                    args.motion_thresh, at)
@@ -651,6 +760,14 @@ def evaluate(args) -> Dict:
                 rec["stiffness"]["moving_only"] = bool(args.stiff_moving_only)
                 if args.stiff_align != "pair":
                     rec["_k"], rec["_E"] = k[sel].tolist(), E[sel].tolist()
+            if ks is not None and "stiffness" not in sub:
+                sel = gt[j].norm(dim=-1).numpy() > args.motion_thresh
+                if sel.sum() >= 20:
+                    pc1_m = sub["pc1"][j].float() / args.scale
+                    rec["stiffness_formula"] = stiffness_formula_record(
+                        pc1_m, gt[j].float(), ks[j].numpy(),
+                        preds["nsfp"][j].float() if "nsfp" in preds else None,
+                        sel, args.knn, args.lam_logk / args.lam_arap)
             if want_trace and n_pairs < args.trace:
                 rec["trace"] = {}
                 for arm, tr in traces.items():
@@ -772,6 +889,33 @@ def report(out: Dict) -> None:
     elif "joint" in out["flow"]:
         print("\n  no stiffness ground truth on this split -- "
               "use --synthetic-root for the stiffness RMSE.")
+    sf = out.get("stiffness_formula")
+    if sf:
+        print(f"\n--- stiffness from the formula k = mu/E_arap, mu = {sf['mu']:g}  "
+              f"({sf['n_pairs']} pairs, moving points) ---")
+        print("  reference = the formula on the EXACT GT flow (best case for the formula)")
+        print(f"  {'estimate':<14}{'spearman':>10}{'±se':>8}{'rmse_log':>10}{'slope':>10}"
+              f"{'class_rho':>11}")
+        for est in ("joint", "nsfp_formula"):
+            if est in sf:
+                e = sf[est]
+                print(f"  {est:<14}{e['spearman']:>10.3f}{e['spearman_se']:>8.3f}"
+                      f"{e['rmse_log']:>10.3f}{e['slope']:>10.2f}"
+                      f"{e.get('class_spearman', float('nan')):>11.3f}")
+        if "frac_at_bound" in sf.get("joint", {}):
+            print(f"  joint: {sf['joint']['frac_at_bound']*100:.1f}% of moving points have "
+                  "log k pinned at the StiffnessMLP bound (+-4).")
+        print("  spearman/rmse_log/slope: per pair, then averaged. rmse_log in ln-units"
+              " after one offset.\n  class_rho: rank agreement of per-class median k "
+              "with the GT-flow formula.")
+        pc = sf.get("per_class_log10k", {})
+        if pc:
+            print(f"\n  per-class median log10 k (sorted stiff -> soft by GT-flow formula)")
+            print(f"  {'class':<28}{'n':>4}{'gt':>8}{'joint':>8}{'nsfp_f':>8}")
+            for c, d in sorted(pc.items(), key=lambda kv: -kv[1]["gt"]):
+                print(f"  {c:<28}{d['n_pairs']:>4}{d['gt']:>8.2f}"
+                      f"{d.get('joint', float('nan')):>8.2f}"
+                      f"{d.get('nsfp_formula', float('nan')):>8.2f}")
 
 
 def selftest() -> None:
@@ -823,6 +967,9 @@ def main():
     ap.add_argument("--early-patience", type=int, default=30)
     ap.add_argument("--min-delta", type=float, default=1e-4)
     ap.add_argument("--dist-thd", type=float, default=None)
+    ap.add_argument("--weight-decay", type=float, default=0.0,
+                    help="Adam L2 on the flow nets. Upstream NSFP effectively "
+                         "uses 1e-4 (see joint_nsfp.solve_pair)")
     ap.add_argument("--lam-arap", type=float, default=1.0)
     ap.add_argument("--lam-logk", type=float, default=1e-2)
     ap.add_argument("--lam-smooth", type=float, default=0.1)
