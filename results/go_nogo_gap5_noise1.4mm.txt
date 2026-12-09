@@ -1,0 +1,59 @@
+episode                            action                  moved  spearman    AUC
+s01-dog-soft-limbs/episode_0       lift front leg           100%     -0.03   0.48
+s01-dog-soft-limbs/episode_1       lift back leg            100%     -0.03   0.48
+s01-dog-soft-limbs/episode_2       lift tail                100%     -0.05   0.46
+s01-dog-soft-limbs/episode_3       wave front leg           100%     -0.05   0.47
+s01-dog-soft-limbs/episode_4       wiggle tail              100%     -0.05   0.47
+s01-dog-soft-limbs/episode_5       lift head                100%     -0.08   0.44
+s01-dog-soft-limbs/episode_6       lift other front leg     100%     -0.02   0.49
+s01-dog-soft-limbs/episode_7       wave back leg            100%      0.00   0.50
+s01-dog-soft-limbs/episode_8       lift both front legs     100%     -0.06   0.46
+s01-dog-soft-limbs/episode_9       lift head and tail       100%     -0.04   0.47
+s01-dog-soft-limbs (all episodes)                           100%     -0.05   0.47
+s02-dog-stiff-limbs/episode_0      lift front leg           100%     -0.11   0.43
+s02-dog-stiff-limbs/episode_1      lift back leg            100%     -0.08   0.44
+s02-dog-stiff-limbs/episode_2      lift tail                100%     -0.06   0.46
+s02-dog-stiff-limbs/episode_3      wave front leg           100%     -0.10   0.44
+s02-dog-stiff-limbs/episode_4      wiggle tail              100%     -0.10   0.44
+s02-dog-stiff-limbs/episode_5      lift head                100%     -0.06   0.46
+s02-dog-stiff-limbs/episode_6      lift other front leg     100%     -0.07   0.45
+s02-dog-stiff-limbs/episode_7      wave back leg            100%     -0.08   0.45
+s02-dog-stiff-limbs/episode_8      lift both front legs     100%     -0.05   0.47
+s02-dog-stiff-limbs/episode_9      lift head and tail       100%     -0.07   0.45
+s02-dog-stiff-limbs (all episodes)                          100%     -0.10   0.44
+s03-dog-uniform/episode_0          lift front leg           100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_1          lift back leg            100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_2          lift tail                100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_3          wave front leg           100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_4          wiggle tail              100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_5          lift head                100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_6          lift other front leg     100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_7          wave back leg            100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_8          lift both front legs     100%       n/a    n/a   (uniform stiffness: nothing to find)
+s03-dog-uniform/episode_9          lift head and tail       100%       n/a    n/a   (uniform stiffness: nothing to find)
+s04-dog-random/episode_0           lift front leg           100%     -0.06       
+s04-dog-random/episode_1           lift back leg            100%     -0.07       
+s04-dog-random/episode_2           lift tail                100%     -0.06       
+s04-dog-random/episode_3           wave front leg           100%     -0.07       
+s04-dog-random/episode_4           wiggle tail              100%     -0.11       
+s04-dog-random/episode_5           lift head                100%     -0.09       
+s04-dog-random/episode_6           lift other front leg     100%     -0.10       
+s04-dog-random/episode_7           wave back leg            100%     -0.05       
+s04-dog-random/episode_8           lift both front legs     100%     -0.07       
+s04-dog-random/episode_9           lift head and tail       100%     -0.08       
+s04-dog-random (all episodes)                               100%     -0.08       
+s05-rope-half/episode_0            lift left end            100%     -0.06   0.46
+s05-rope-half/episode_1            lift right end           100%     -0.09   0.45
+s05-rope-half/episode_2            wave left end            100%     -0.06   0.46
+s05-rope-half/episode_3            wave right end           100%     -0.05   0.47
+s05-rope-half/episode_4            drag left end            100%     -0.08   0.45
+s05-rope-half/episode_5            drag right end           100%     -0.04   0.48
+s05-rope-half/episode_6            lift both ends           100%     -0.03   0.48
+s05-rope-half/episode_7            wave both ends           100%     -0.07   0.46
+s05-rope-half/episode_8            lift middle              100%     -0.08   0.46
+s05-rope-half/episode_9            drag both ends           100%     -0.07   0.46
+s05-rope-half (all episodes)                                100%     -0.06   0.47
+
+mean AUC, single episodes:   0.46  (30 episodes)
+mean AUC, pooled per object: 0.46  (3 objects)  noise 1.4 mm, gap 5, ref pair
+NO-GO (threshold 0.75, on the pooled number)
