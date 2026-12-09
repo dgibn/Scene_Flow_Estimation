@@ -93,6 +93,22 @@ Needs `pytorch3d` (`nsfp/loss.py` imports `knn_points`). `--scale` rescales the 
 (default 100, metres → centimetres) and `min_delta`, `dist_thd` and the metric
 thresholds do **not** follow it — see the `dist_thd` docstring in `nsfp/loss.py`.
 
+## Train the PTv3 model
+
+`train.py` trains the two-model network in `stiffflow_split.py` (a motion model and a
+stiffness model on Point Transformer V3 backbones) on the train split, supervised by
+the tracked ground-truth flow, and keeps the checkpoint with the best validation error.
+Unlike `joint_nsfp.py`, this is real training: compare it against other trained scene
+flow methods, not only NSFP.
+
+    python train.py --out ckpt/run                          # full model
+    python train.py --no_stiffness --out ckpt/motion_only   # ablation: separate run
+    python train.py --no_ptv3 --epochs 1 --steps_per_epoch 20   # dry run, no Pointcept
+
+Needs Pointcept for PTv3 (set `POINTCEPT_DIR`). Score the checkpoints with `eval_flow.py`
+below (`--arms zero,nsfp,trained --trained-ckpt ckpt/run`), so every method uses the
+same metrics; add `--synthetic-root synthetic_d360` to score its stiffness.
+
 ## Evaluate
 
 `eval_flow.py` runs a whole split and reports flow metrics per arm (`zero`, `nsfp`,

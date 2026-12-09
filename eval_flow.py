@@ -9,6 +9,8 @@ is an evaluation harness around the same per-pair fit.
     python eval_flow.py --split val
     python eval_flow.py --split test --max-pairs 64
     python eval_flow.py --synthetic-root synthetic_d360     # + stiffness RMSE
+    python eval_flow.py --arms zero,nsfp,trained --trained-ckpt ckpt/run
+                                     # + the trained PTv3 model (train.py)
 
 
 FLOW METRICS  (the definitions as given; computed in METRES, per point)
@@ -443,7 +445,7 @@ def acc_label(t: float) -> str:
     return f"Acc{t * 1000:g}mm" if t < 0.01 else f"Acc{t * 100:g}cm"
 
 
-ARMS = ("zero", "nsfp", "joint")
+ARMS = ("zero", "nsfp", "joint", "trained")
 
 
 def _progress_header(arms: List[str], has_stiff: bool, focus: str) -> str:
@@ -508,6 +510,7 @@ def evaluate(args) -> Dict:
         split_name = args.split
 
     arms = [a for a in ARMS if a in args.arms.split(",")]
+    trained = load_trained(args, dev) if "trained" in arms else None
     at = tuple(args.acc_thresh)
     accs = {a: FlowAccumulator(args.motion_thresh, at) for a in arms}
     records: List[Dict] = []
@@ -622,6 +625,12 @@ def evaluate(args) -> Dict:
             stats[arm] = st
             if stiff:
                 ks = k
+        if trained is not None:
+            with torch.no_grad():
+                o = trained(sub["pc1"].to(dev).float(), sub["pc2"].to(dev).float())
+            preds["trained"] = o["flow"].cpu() / args.scale     # same units as the input
+            if ks is None and o["stiff_on"]:                     # joint arm wins if both run
+                ks = o["logk"].exp().cpu()
 
         for j, i in enumerate(need):
             rec = {"cls": keys[i][0], "episode": keys[i][1], "frame": keys[i][2],
@@ -667,6 +676,22 @@ def evaluate(args) -> Dict:
 
     return snapshot()
 
+
+
+def load_trained(args, dev):
+    """The trained two-model network from train.py / stiffflow_split.py, in eval mode.
+    It normalises each pair internally, so --scale does not affect it."""
+    if not args.trained_ckpt:
+        raise SystemExit("--arms includes 'trained' but --trained-ckpt is not set "
+                         "(the prefix train.py saved, e.g. ckpt/run)")
+    from stiffflow_split import JointModel, SplitCfg, load_models
+    cfg = SplitCfg(use_ptv3=not args.trained_no_ptv3, grid_size=args.trained_grid_size,
+                   num_iters=args.trained_num_iters)
+    model = JointModel(cfg).to(dev)
+    load_models(model, args.trained_ckpt, dev)
+    model.use_stiffness = not args.trained_no_stiffness
+    model.eval()
+    return model
 
 
 def report(out: Dict) -> None:
@@ -802,6 +827,14 @@ def main():
     ap.add_argument("--lam-logk", type=float, default=1e-2)
     ap.add_argument("--lam-smooth", type=float, default=0.1)
     ap.add_argument("--knn", type=int, default=16)
+    # trained model (train.py); use the same settings it was trained with
+    ap.add_argument("--trained-ckpt", default=None,
+                    help="prefix of <prefix>_motion.pt / <prefix>_stiffness.pt from train.py")
+    ap.add_argument("--trained-grid-size", type=float, default=0.02)
+    ap.add_argument("--trained-num-iters", type=int, default=1)
+    ap.add_argument("--trained-no-ptv3", action="store_true")
+    ap.add_argument("--trained-no-stiffness", action="store_true",
+                    help="checkpoint was trained with --no_stiffness")
     # stiffness
     ap.add_argument("--stiff-align", default="pair", choices=("pair", "global", "none"))
     ap.add_argument("--stiff-moving-only", type=int, default=1,

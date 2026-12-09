@@ -335,6 +335,10 @@ def run_episode(cls, ep, action, out, h=0.01, n_points=2048, seed=0, amp=None, v
         d = sim.x[g].mean(0) - centre
         d[1] = 0.0
         sides.append(d / (np.linalg.norm(d) + 1e-9))
+    if kind == "drag" and len(grasps) > 1:
+        # drag every grasp the same way (sideways): pulling two ends apart
+        # would just stretch the object, then snap it back on release
+        sides = [np.array([0.0, 0.0, 1.0])] * len(grasps)
     allh = np.concatenate(handles)
     grip0 = sim.x.copy()
 
