@@ -1,7 +1,7 @@
 """Serve synthetic episodes through dataloader.py, plus the true stiffness.
 
-    from synthetic_loader import make_synthetic_dataloader
-    dl = make_synthetic_dataloader("synthetic_d360", batch_size=8,
+    from data.synthetic_loader import make_synthetic_dataloader
+    dl = make_synthetic_dataloader("data/synthetic_data", batch_size=8,
                                    num_points=2048, frame_gap=5)
     for b in dl:
         b["pc1"], b["pc2"], b["flow"]   # (B,N,3) metres, exactly as for Deform360
@@ -13,7 +13,7 @@ from their own episode scan, never from the cached Deform360 index.
 __getitem__ repeats Deform360Flow.__getitem__ with one extra line (the
 stiffness of the sampled points). If that method changes, change this too.
 
-    python synthetic_loader.py synthetic_d360     # smoke test
+    python data/synthetic_loader.py                   # smoke test on data/synthetic_data/
 """
 
 import os
@@ -23,7 +23,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from dataloader import Deform360Flow, scan_episodes
+try:
+    from .dataloader import Deform360Flow, scan_episodes
+except ImportError:                 # run directly: python data/synthetic_loader.py
+    from dataloader import Deform360Flow, scan_episodes
 
 
 class SyntheticFlow(Deform360Flow):
@@ -87,7 +90,7 @@ def make_synthetic_dataloader(root, batch_size=8, num_workers=4, seed=0,
 
 
 if __name__ == "__main__":
-    root = sys.argv[1] if len(sys.argv) > 1 else "synthetic_d360"
+    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "synthetic_data")
     dl = make_synthetic_dataloader(root, batch_size=4, num_workers=0, frame_gap=5)
     print(f"{len(dl.dataset)} pairs from {len(dl.dataset.episodes)} episodes")
     b = next(iter(dl))

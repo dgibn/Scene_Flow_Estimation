@@ -11,24 +11,19 @@
 #
 # Scene-flow VAL / TEST evaluation -- eval_flow.py wrapper.
 #
-# Still test-time optimization (see run_tto.sh): no checkpoint, no epoch loop.
-# The difference from run_tto.sh is SCOPE -- run_tto.sh scores ONE batch,
-# this walks --max-pairs pairs of the split, accumulates POINT-WISE, and
-# writes results/eval_<split>.json.
+# Walks --max-pairs pairs of the split with the `zero` and `trained` arms,
+# accumulates POINT-WISE, and writes results/eval_<split>.json.  The trained
+# arm needs the checkpoint prefix train.py wrote (it reads <ckpt>_cfg.json).
 #
 #   USAGE
-#     sbatch run_eval.sh val                    # 32 pairs of val, all 3 arms
-#     sbatch run_eval.sh test --max-pairs 128
-#     sbatch run_eval.sh synthetic <dir>        # + the stiffness RMSE
-#     bash   run_eval.sh smoke                  # ~2 min, CPU, runs anywhere
-#     bash   run_eval.sh val --dry-run
+#     sbatch bash_scripts/run_eval.sh val  --trained-ckpt ckpt/run
+#     sbatch bash_scripts/run_eval.sh test --trained-ckpt ckpt/run --max-pairs 512
+#     sbatch bash_scripts/run_eval.sh synthetic <dir> --trained-ckpt ckpt/run   # + stiffness RMSE
+#     bash   bash_scripts/run_eval.sh smoke                  # zero arm only, CPU, runs anywhere
+#     bash   bash_scripts/run_eval.sh val --trained-ckpt ckpt/run --dry-run
 #
 #   Anything after the mode is forwarded to eval_flow.py verbatim.
-#
-#   COST: the fit runs per pair, per arm.  ~8 s/pair/arm at 2048 points and
-#   --iters 1000 on an a6000, so 32 pairs x 2 fitted arms ~= 9 min; 128 pairs
-#   ~= 35 min.  --arms zero,nsfp halves it.  Use --resume to extend a JSON
-#   rather than restarting it.
+#   Use --resume to extend a JSON rather than restarting it.
 #
 #   METRICS: EPE, Acc5, Acc10, theta -- plus, because Acc5/Acc10 SATURATE on
 #   this dataset (0.05 m thresholds against ~4 mm motion) and theta is diluted
@@ -40,9 +35,8 @@
 set -euo pipefail
 
 REPO=/projects/vig/divs/Scene_Flow_Estimation
-PY="$REPO/env/bin/python"                      # in-repo conda env; has pytorch3d 0.7.8
+PY="$REPO/env/bin/python"                      # in-repo conda env
 DATA_ROOT="${DEFORM360_ROOT:-/scratch/gupta.divyam/deform360_processed/processed}"
-MIN_ITERS=201                                  # solve_pair's warmup; see run_tto.sh
 
 MODE="${1:-val}"; shift || true
 DRY=0; FORCE_CPU=0
@@ -59,18 +53,18 @@ NEEDS_DATA=1
 case "$MODE" in
     val|test|train|all)
         ARGS=(--split "$MODE" --batch-size 2 --num-points 2048 --frame-gap 5
-              --iters 1000 --max-pairs 32) ;;
+              --max-pairs 32) ;;
     synthetic)
-        SROOT="${EXTRA[0]:-$REPO/synthetic_d360}"
+        SROOT="${EXTRA[0]:-$REPO/data/synthetic_data}"
         [[ ${#EXTRA[@]} -gt 0 ]] && EXTRA=("${EXTRA[@]:1}")
         ARGS=(--synthetic-root "$SROOT" --batch-size 2 --num-points 2048
-              --frame-gap 5 --iters 1000 --max-pairs 32)
+              --frame-gap 5 --max-pairs 32)
         NEEDS_DATA=0 ;;
     smoke)
-        SROOT="${EXTRA[0]:-$REPO/synthetic_d360}"
+        SROOT="${EXTRA[0]:-$REPO/data/synthetic_data}"
         [[ ${#EXTRA[@]} -gt 0 ]] && EXTRA=("${EXTRA[@]:1}")
         ARGS=(--synthetic-root "$SROOT" --batch-size 1 --num-points 256
-              --iters 230 --early-patience 10000 --max-pairs 2 --num-workers 0
+              --arms zero --max-pairs 2 --num-workers 0
               --out "$REPO/results/smoke.json")
         NEEDS_DATA=0; FORCE_CPU=1 ;;
     *) echo "FATAL: unknown mode '$MODE' (val|test|train|all|synthetic|smoke)"; exit 1 ;;
@@ -79,17 +73,13 @@ ARGS+=("${EXTRA[@]+"${EXTRA[@]}"}")
 
 # ---- pre-flight ----------------------------------------------------------
 [[ -x "$PY" ]] || { echo "FATAL: no interpreter at $PY"; exit 1; }
-"$PY" -c "import torch, pytorch3d" || { echo "FATAL: torch/pytorch3d not importable in $PY"; exit 1; }
-
-# The metric code must still agree with nsfp.utils.scene_flow_metrics.
-( cd "$REPO" && "$PY" eval_flow.py --selftest >/dev/null ) \
-    || { echo "FATAL: eval_flow.py --selftest does not match nsfp.utils"; exit 1; }
+"$PY" -c "import torch" || { echo "FATAL: torch not importable in $PY"; exit 1; }
 
 if [[ "$MODE" == "synthetic" || "$MODE" == "smoke" ]]; then
     if [[ -z "$(find "$SROOT" -name 'stiffness.npz' -print -quit 2>/dev/null)" ]]; then
         echo "FATAL: no stiffness.npz under $SROOT -- there is no stiffness ground"
         echo "       truth to score against.  Generate it first:"
-        echo "         $PY synth_fem.py --out $SROOT --points 2048"
+        echo "         $PY data/synth_fem.py --out $SROOT --points 2048"
         exit 1
     fi
 fi
@@ -100,7 +90,7 @@ if [[ $NEEDS_DATA -eq 1 ]]; then
     [[ -d "$DATA_ROOT" ]] || { echo "FATAL: Deform360 root not found: $DATA_ROOT"; exit 1; }
     if [[ -z "$(find "$DATA_ROOT" -name '*.npz' -print -quit 2>/dev/null)" ]]; then
         echo "FATAL: $DATA_ROOT has no .npz frames -- the pcd_clean/ dirs are empty."
-        echo "       Re-pull: $PY download_deform360.py --all-classes --kinds pcd_tar \\"
+        echo "       Re-pull: $PY data/download_deform360.py --all-classes --kinds pcd_tar \\"
         echo "                --extract --delete-tars --dest \$(dirname $DATA_ROOT) ..."
         exit 1
     fi
@@ -117,15 +107,6 @@ if [[ -z "${SLURM_JOB_ID:-}" && "$MODE" != "smoke" && $DRY -eq 0 && $FORCE_CPU -
     fi
 fi
 [[ $FORCE_CPU -eq 1 ]] && ARGS+=(--cpu)
-
-# Guard solve_pair's warmup landmine on whatever --iters survived the merge.
-IT="$(printf '%s\n' "${ARGS[@]}" | grep -A1 -x -- '--iters' | tail -1 || true)"
-if [[ -n "$IT" && "$IT" =~ ^[0-9]+$ && "$IT" -lt "$MIN_ITERS" ]]; then
-    echo "FATAL: --iters $IT is at or below solve_pair's warmup=200."
-    echo "       The joint arm would finish and then die with KeyError: 'nsfp_loss'."
-    echo "       Use --iters >= $MIN_ITERS."
-    exit 1
-fi
 
 # ---- run -----------------------------------------------------------------
 cd "$REPO"

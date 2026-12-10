@@ -1,11 +1,11 @@
 # Synthetic data and go/no-go check (physics side)
 
-Put these three files in the repo root, next to `dataloader.py`.
+`synth_fem.py` and `synthetic_loader.py` are in `data/`, generated episodes go to `data/synthetic_data/` (gitignored), `test_synthetic.py` and `go_nogo.py` in `tests/`.
 
 ## 1. Generate synthetic episodes
 
-    python synth_fem.py --list                       # the 5 synthetic objects
-    python synth_fem.py --out synthetic_d360         # all objects, 10 actions each
+    python data/synth_fem.py --list                       # the 5 synthetic objects
+    python data/synth_fem.py --out data/synthetic_data         # all objects, 10 actions each
 
 Each object is a plush-style dog or a rope with stiff and soft parts planted on purpose.
 A virtual gripper lifts or waves a leg, the tail, the head, or a rope end, and the
@@ -28,7 +28,7 @@ quick subset.
 
 ## 2. Read them with the team's loader
 
-    python synthetic_loader.py synthetic_d360        # smoke test
+    python data/synthetic_loader.py data/synthetic_data        # smoke test
 
 Batches look exactly like Deform360 batches (`pc1`, `pc2`, `flow`) plus
 `stiffness`, shape (B, N), in pascals. Not yet run against `dataloader.py`
@@ -36,8 +36,8 @@ Batches look exactly like Deform360 batches (`pc1`, `pc2`, `flow`) plus
 
 ## 3. Check the data before using it
 
-    python test_synthetic.py --root synthetic_d360          # every episode
-    python test_synthetic.py --root synthetic_d360 --quick  # first episode per object
+    python tests/test_synthetic.py --root data/synthetic_data          # every episode
+    python tests/test_synthetic.py --root data/synthetic_data --quick  # first episode per object
 
 Checks file layout, metadata, shapes and types, physics sanity (no blow-ups,
 nothing through the table, no toppling), the velocity rule, the stiffness answer
@@ -47,8 +47,8 @@ PASS or FAIL with the reason for each failure.
 
 ## 4. Go/no-go check
 
-    python go_nogo.py --root synthetic_d360 --ref pair --gap 5                   # true motion
-    python go_nogo.py --root synthetic_d360 --ref pair --gap 5 --noise 0.0014    # 1.4 mm noise
+    python tests/go_nogo.py --root data/synthetic_data --ref pair --gap 5                   # true motion
+    python tests/go_nogo.py --root data/synthetic_data --ref pair --gap 5 --noise 0.0014    # 1.4 mm noise
 
 Scores how well "how much each region bends" separates soft from stiff (AUC:
 0.5 is chance, 1.0 is perfect), per episode and pooled per object.
@@ -71,8 +71,7 @@ With perfect motion: soft-limbed dog 0.96, rope 0.98, stiff-limbed dog 0.45
 
 ## 5. Score a motion model's stiffness on synthetic data
 
-    python eval_flow.py --synthetic-root synthetic_d360 --arms nsfp,joint
-    python eval_flow.py --synthetic-root synthetic_d360 --arms zero,trained --trained-ckpt ckpt/run
+    python eval_flow.py --synthetic-root data/synthetic_data --arms zero,trained --trained-ckpt ckpt/run
 
 `eval_flow.py` reads this data through `synthetic_loader.py` and scores each
 method's stiffness against the planted values, in addition to its motion.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check that generated synthetic data is valid before anyone trains on it.
 
-    python test_synthetic.py --root synthetic_d360          # every episode
-    python test_synthetic.py --root synthetic_d360 --quick  # first episode per object
+    python tests/test_synthetic.py --root data/synthetic_data          # every episode
+    python tests/test_synthetic.py --root data/synthetic_data --quick  # first episode per object
 
 File checks (numpy only, run anywhere):
     layout     every episode has pcd_clean/, metadata.json, split.json,
@@ -38,6 +38,9 @@ import os
 import sys
 
 import numpy as np
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, REPO)          # so `data.synthetic_loader` imports from tests/
 
 FPS = 30
 KEYS = {
@@ -174,8 +177,8 @@ def check_objects(results, r):
 def check_loader(root, r):
     try:
         import torch                                    # noqa: F401
-        from synthetic_loader import SyntheticFlow
-    except Exception as e:                              # no torch, or dataloader.py not alongside
+        from data.synthetic_loader import SyntheticFlow
+    except Exception as e:                              # no torch (or data/ not importable)
         print(f"  loader checks skipped ({type(e).__name__}: {e})")
         return
     ds = SyntheticFlow(root, num_points=1024, frame_gap=5, deterministic=True)
@@ -207,7 +210,7 @@ def check_loader(root, r):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", default="synthetic_d360")
+    ap.add_argument("--root", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "synthetic_data"))
     ap.add_argument("--quick", action="store_true", help="first episode per object only")
     ap.add_argument("--no-loader", action="store_true", help="skip the PyTorch loader checks")
     args = ap.parse_args()

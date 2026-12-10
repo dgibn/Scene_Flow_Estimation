@@ -35,7 +35,7 @@ class SplitCfg:
     # geometry / backbone
     grid_size: float = 0.01          # voxel size in NORMALIZED units (clouds are scaled into the unit ball)
     use_ptv3: bool = True
-    enable_flash: bool = False
+    enable_flash: bool = True
     ptv3_in_pad: int = 8             # zero-pad PTv3 input channels to a multiple of this (0 = off)
     motion_size: str = "small"
     stiff_size: str = "tiny"
@@ -567,45 +567,6 @@ def train_step(model: JointModel, batch, opt, cfg: SplitCfg, step: int,
     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
     opt.step()
     return logs
-
-
-@torch.no_grad()
-def evaluate(model: JointModel, loader, device="cuda", thr=(0.002, 0.005), n_bins=3, move_thr=0.002):
-    """
-    Per-sample metrics, reported overall and binned by mean GT motion (low / mid / high).
-    Distances are in your data units (metres). Fields:
-      epe              mean end-point error over all points
-      zero_epe         EPE of predicting zero flow (the baseline to beat; most particles barely move)
-      moving_epe       EPE over points whose GT motion exceeds `move_thr`
-      moving_zero_epe  zero-flow EPE over those same points
-      acc_strict/relax fraction of points with error below thr[0] / thr[1]
-    Run with model.use_stiffness True / False to compare.
-    """
-    model.eval()
-    rows = []
-    for batch in loader:
-        pc1, pc2, gt = (batch[k].to(device).float() for k in ("pc1", "pc2", "flow"))
-        err = (model(pc1, pc2)["flow"] - gt).norm(dim=-1)          # (B,N)
-        gmag = gt.norm(dim=-1)
-        mov = gmag > move_thr
-        for b in range(err.shape[0]):
-            m = mov[b]
-            rows.append((gmag[b].mean().item(), err[b].mean().item(),
-                         (err[b] < thr[0]).float().mean().item(), (err[b] < thr[1]).float().mean().item(),
-                         err[b][m].sum().item(), int(m.sum()), gmag[b][m].sum().item()))
-    rows.sort(key=lambda x: x[0])
-
-    def agg(r):
-        n_mov = sum(x[5] for x in r)
-        nan = float("nan")
-        return dict(n=len(r), epe=sum(x[1] for x in r) / len(r), zero_epe=sum(x[0] for x in r) / len(r),
-                    moving_epe=sum(x[4] for x in r) / n_mov if n_mov else nan,
-                    moving_zero_epe=sum(x[6] for x in r) / n_mov if n_mov else nan,
-                    acc_strict=sum(x[2] for x in r) / len(r), acc_relax=sum(x[3] for x in r) / len(r))
-
-    size = max(1, len(rows) // n_bins)
-    bins = [rows[i * size:(i + 1) * size if i < n_bins - 1 else None] for i in range(n_bins)]
-    return dict(overall=agg(rows), by_motion_bin=[agg(b) for b in bins if b])
 
 
 if __name__ == "__main__":

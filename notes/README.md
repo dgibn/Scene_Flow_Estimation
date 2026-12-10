@@ -35,6 +35,7 @@ So the next move is a design choice, and these notes are where that choice gets 
 |---|---|---|
 | [01_stress_from_accel.md](01_stress_from_accel.md) | inverse-dynamics residual: get the stress side from `vels` | idea |
 | [02_joint_training.md](02_joint_training.md) | **train** the motion and stiffness networks jointly, across pairs | planning — active |
+| [SYNTHETIC.md](SYNTHETIC.md) | how-to: synthetic FEM data (`synth_fem.py`), its checks and the go/no-go results | reference |
 
 **02 is the current direction.** It is a departure from the method as built: today
 nothing is learned, and `Neural_Prior` cannot be trained across pairs because it never

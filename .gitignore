@@ -9,9 +9,5 @@ __pycache__/
 .ipynb_checkpoints/
 
 # local data roots / outputs
-synthetic_d360/
 *.log
 logs/
-
-# local clones of upstream baselines (not part of this repo)
-baselines/

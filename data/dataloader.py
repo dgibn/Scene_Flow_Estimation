@@ -67,7 +67,7 @@ Splits (object protocol, interaction window)
     512-point floor, so the class drops out of the index entirely.
 
 Usage
-    from dataloader import make_dataloader, set_seed
+    from data.dataloader import make_dataloader, set_seed
     set_seed(0)
     train = make_dataloader("train", batch_size=8, num_points=2048, seed=0)
     for epoch in range(epochs):
@@ -75,8 +75,8 @@ Usage
         for b in train:
             b["pc1"], b["pc2"], b["flow"]      # (B,N,3) each, metres
 
-    python dataloader.py --build-splits     # regenerate splits/deform360_classes.json
-    python dataloader.py                    # split table + smoke test
+    python data/dataloader.py --build-splits     # regenerate splits/deform360_classes.json
+    python data/dataloader.py                    # split table + smoke test
 """
 
 from __future__ import annotations

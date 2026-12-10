@@ -1,16 +1,16 @@
 #!/usr/bin/env python
 """Scene-flow (and stiffness) evaluation over a whole split.
 
-`joint_nsfp.main()` scores ONE batch and prints it.  This walks a split, runs
-the test-time optimization per pair, accumulates metrics POINT-WISE over every
-pair scored, and writes a JSON.  Nothing is trained -- see joint_nsfp.py; this
-is an evaluation harness around the same per-pair fit.
+The one evaluator for the project. Walks a split, runs each arm on every pair,
+accumulates metrics POINT-WISE over every pair scored, and writes a JSON.
+Arms: `zero` (predict no motion -- the floor) and `trained` (the PTv3 model
+from train.py, rebuilt from <ckpt>_cfg.json).  The NSFP baseline is no longer
+run from this repo; its numbers are in results/nsfp_baseline/.
 
-    python eval_flow.py --split val
-    python eval_flow.py --split test --max-pairs 64
-    python eval_flow.py --synthetic-root synthetic_d360     # + stiffness RMSE
-    python eval_flow.py --arms zero,nsfp,trained --trained-ckpt ckpt/run
-                                     # + the trained PTv3 model (train.py)
+    python eval_flow.py --split val   --trained-ckpt ckpt/run
+    python eval_flow.py --split test  --trained-ckpt ckpt/run --max-pairs 512
+    python eval_flow.py --synthetic-root data/synthetic_data --trained-ckpt ckpt/run
+                                     # + stiffness RMSE against planted E
 
 
 FLOW METRICS  (the definitions as given; computed in METRES, per point)
@@ -49,8 +49,8 @@ FLOW METRICS  (the definitions as given; computed in METRES, per point)
       angle_valid  degenerate points EXCLUDED
       angle_moving angle_valid restricted to ||gt|| > --motion-thresh
 
-  `angle` is kept only so numbers stay comparable with joint_nsfp.py and the
-  NSFP paper.  `angle_moving` is the one that measures the method.
+  `angle` is kept only so numbers stay comparable with results/nsfp_baseline/
+  and the NSFP paper.  `angle_moving` is the one that measures the method.
 
   A `moving` block repeats E/Acc5/Acc10 over points with ||gt|| > motion-thresh
   (default 1 mm) for the same reason.
@@ -61,11 +61,10 @@ STIFFNESS METRIC  (synthetic data only)
     RMSE between predicted k and the planted Young's modulus E (Pa).
 
     Only RELATIVE stiffness is identifiable: minimising k*E_arap - mu*log k
-    gives k = mu/E_arap, so the absolute scale is set by lam_logk/lam_arap, not
-    by the data (stiffness_mlp.py's docstring says so, and run_tto.sh's own log
-    shows mean k of 54.60 and 3.61 for two items of ONE batch -- fresh networks
-    per pair means the scale is not even consistent across pairs).  A raw RMSE
-    between k and E in Pa is therefore meaningless.  What is reported:
+    gives k = mu/E_arap, so the absolute scale is not set by the data (the
+    trained model divides each pair's ARAP residual by its median, so its k is
+    relative within a pair by construction).  A raw RMSE between k and E in Pa
+    is therefore meaningless.  What is reported:
 
       rmse_log        RMSE of (log k + c) against log E, c = the single best
                       offset.  Removes the unidentifiable global scale and
@@ -89,24 +88,23 @@ STIFFNESS METRIC  (synthetic data only)
     RMSE block above is skipped.  Instead (the `stiffness_formula` block):
 
 
-STIFFNESS FROM THE FORMULA  (real data, joint arm)
+STIFFNESS FROM THE FORMULA  (real data, trained arm)
 
     Per point, minimising k*E_arap - mu*log k gives  k = mu / E_arap,
-    mu = lam_logk / lam_arap.  On real data the dataset's flow is EXACT, so the
-    formula evaluated on the GT flow is the best stiffness that formula can ever
+    mu = 0.01, a constant: spearman, rmse_log and slope do not depend on it,
+    only the reported log10 k medians shift.  On real data the dataset's flow
+    is EXACT, so the formula evaluated on the GT flow is the best stiffness that formula can ever
     produce.  That is the reference.  Per pair, on moving points (||gt|| >
-    --motion-thresh), with E_arap = stiffness_mlp.arap_energy on pc1's kNN graph
-    (--knn), exactly as the penalty computes it:
+    --motion-thresh), with E_arap = model.arap.arap_energy on pc1's kNN graph
+    (--knn):
 
       k_gt        mu / E_arap(pc1, pc1 + flow_gt)      reference (oracle flow)
-      k_joint     the joint arm's StiffnessMLP output   the method
-      k_nsfp      mu / E_arap(pc1, pc1 + flow_nsfp)    formula post hoc on the
-                                                       baseline's flow
+      k_trained   the trained model's exp(log k)       the method
 
     and each estimate is scored against k_gt with stiffness_metrics() (k_gt in
     the role of E): spearman, rmse_log after the one-offset alignment, and
     slope.  NOTE k_gt is itself only "strain-inverse", not a material property
-    -- stiffness_sanity.py measured its temporal self-consistency at rho 0.305.
+    -- tests/stiffness_sanity.py measured its temporal self-consistency at rho 0.305.
     This block measures how well each estimate recovers the formula, not the
     material.  Per-class median log10 k_* is reported for the class ordering.
 """
@@ -118,14 +116,13 @@ import json
 import math
 import os
 import time
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 import numpy as np
 import torch
 
-import joint_nsfp
-
 EPS = 1e-20
+MU = 0.01            # formula k = MU / E_arap; scores are invariant to it
 
 
 # --------------------------------------------------------------------------- #
@@ -403,39 +400,28 @@ def formula_k(pc1_m: torch.Tensor, flow_m: torch.Tensor, nbr: torch.Tensor,
               norm: torch.Tensor, mu: float) -> np.ndarray:
     """k = mu / E_arap for the deformation pc1 -> pc1 + flow. (N,) numpy.
     E_arap is normalised by the mean squared edge length, so units cancel."""
-    from stiffness_mlp import arap_energy
+    from model.arap import arap_energy
     E = arap_energy(pc1_m, pc1_m + flow_m, nbr, norm)
     return (mu / E.clamp_min(EPS)).double().numpy()
 
 
 def stiffness_formula_record(pc1_m: torch.Tensor, gt_m: torch.Tensor,
-                             k_joint: Optional[np.ndarray],
-                             flow_nsfp_m: Optional[torch.Tensor],
-                             sel: np.ndarray, knn: int, mu: float) -> Dict:
-    """Score the joint arm's k (and the formula on NSFP's flow) against the
-    formula on the exact GT flow. See the module docstring."""
-    from stiffness_mlp import edge_norm, knn_graph
+                             k_trained: np.ndarray,
+                             sel: np.ndarray, knn: int, mu: float = MU) -> Dict:
+    """Score the trained model's k against the formula on the exact GT flow.
+    See the module docstring."""
+    from model.arap import edge_norm, knn_graph
     nbr = knn_graph(pc1_m, knn)
     norm = edge_norm(pc1_m, nbr)
     k_gt = formula_k(pc1_m, gt_m, nbr, norm, mu)[sel]
     out: Dict = {"n_points": int(sel.sum()), "mu": mu,
                  "log10k_median": {"gt": float(np.median(np.log10(k_gt)))}}
-    ests = {}
-    if k_joint is not None:
-        ests["joint"] = np.asarray(k_joint, np.float64)[sel]
-    if flow_nsfp_m is not None:
-        ests["nsfp_formula"] = formula_k(pc1_m, flow_nsfp_m, nbr, norm, mu)[sel]
-    for name, k in ests.items():
-        m = stiffness_metrics(k, k_gt, align="pair")
-        out[name] = {key: m.get(key, float("nan"))
-                     for key in ("spearman", "rmse_log", "slope", "r2")}
-        out["log10k_median"][name] = float(np.median(np.log10(k)))
-        if name == "joint":
-            q = np.percentile(k, [5, 50, 95])
-            out[name]["k_p05_p50_p95"] = [float(x) for x in q]
-            # StiffnessMLP squashes log k into [-4, 4] (log_range): points at
-            # the bound carry no ordering information.
-            out[name]["frac_at_bound"] = float((np.abs(np.log(k)) > 0.99 * 4.0).mean())
+    k = np.asarray(k_trained, np.float64)[sel]
+    m = stiffness_metrics(k, k_gt, align="pair")
+    out["trained"] = {key: m.get(key, float("nan"))
+                      for key in ("spearman", "rmse_log", "slope", "r2")}
+    out["trained"]["k_p05_p50_p95"] = [float(x) for x in np.percentile(k, [5, 50, 95])]
+    out["log10k_median"]["trained"] = float(np.median(np.log10(k)))
     return out
 
 
@@ -444,11 +430,11 @@ def stiffness_formula_pooled(records: List[Dict]) -> Dict:
     if not rows:
         return {}
     out: Dict = {"n_pairs": len(rows), "mu": rows[0]["mu"]}
-    for est in ("joint", "nsfp_formula"):
+    for est in ("trained",):
         if not any(est in r for r in rows):
             continue
         out[est] = {}
-        for key in ("spearman", "rmse_log", "slope", "r2", "frac_at_bound"):
+        for key in ("spearman", "rmse_log", "slope", "r2"):
             if not all(key in r[est] for r in rows if est in r):
                 continue
             v = np.array([r[est][key] for r in rows if est in r], float)
@@ -471,7 +457,7 @@ def stiffness_formula_pooled(records: List[Dict]) -> Dict:
     cls = list(out["per_class_log10k"])
     if len(cls) >= 3:
         g = np.array([out["per_class_log10k"][c]["gt"] for c in cls])
-        for est in ("joint", "nsfp_formula"):
+        for est in ("trained",):
             if all(est in out["per_class_log10k"][c] for c in cls):
                 e = np.array([out["per_class_log10k"][c][est] for c in cls])
                 out.setdefault(est, {})["class_spearman"] = _spearman(e, g)
@@ -482,79 +468,19 @@ def stiffness_formula_pooled(records: List[Dict]) -> Dict:
 # evaluation
 # --------------------------------------------------------------------------- #
 
-class StepTrace:
-    """Collects per-iteration diagnostics from solve_pair's trace_fn.
-
-    OBSERVATION ONLY.  solve_pair selects its step from the self-supervised
-    loss (Chamfer + cycle, plus the penalty after warmup); the EPE recorded
-    here is never fed back into that choice.  Selecting the step by EPE would
-    use the ground truth at test time and turn the result into an oracle.
-    What it is for: comparing the step the LOSS stopped at against the step
-    that actually had the lowest EPE.  That gap is the price of not having GT,
-    and it is the evidence for setting --iters / --early-patience / --min-delta.
-
-    solve_batch fits the items of a sub-batch in order and each starts at
-    it == 0, so that is the delimiter used to advance to the next item's GT.
-    """
-
-    def __init__(self, gt_m: torch.Tensor, scale: float, every: int = 1,
-                 motion_thresh: float = 1e-3, acc_thresh=(1e-3, 2e-3)):
-        self.gt = gt_m                      # (B,N,3) METRES, the whole sub-batch
-        self.scale, self.every, self.t = scale, every, motion_thresh
-        self.acc_thresh = acc_thresh
-        self.pairs: List[List[Dict]] = []
-        self.idx = -1
-
-    def __call__(self, it, loss, loss_nsfp, flow, logk):
-        if it == 0:
-            self.idx += 1
-            self.pairs.append([])
-        if it % self.every and it != 0:
-            return
-        g = self.gt[self.idx:self.idx + 1]
-        m = flow_metrics_once(flow[None] / self.scale, g, self.t, self.acc_thresh)
-        row = {"iter": it, "loss": loss, "loss_nsfp": loss_nsfp,
-               "epe": m["epe"], "acc_t1": m["acc_t1"], "acc5_rel": m["acc5_rel"],
-               "angle_moving": m["moving"]["angle_moving"]}
-        if logk is not None:
-            row["k_mean"] = float(logk.exp().mean())
-        self.pairs[-1].append(row)
-
-
-def trace_summary(rows: List[Dict], selected_iter: int, stopped_at: int) -> Dict:
-    """Where the loss stopped vs where EPE was actually lowest."""
-    if not rows:
-        return {}
-    epes = [r["epe"] for r in rows]
-    iters = [r["iter"] for r in rows]
-    j_or = int(np.argmin(epes))
-    # the traced row nearest the step the loss selected
-    j_sel = int(np.argmin([abs(i - selected_iter) for i in iters]))
-    sel, orc, fin = epes[j_sel], epes[j_or], epes[-1]
-    return {
-        "selected_iter": int(selected_iter), "epe_at_selected": sel,
-        "oracle_iter": int(iters[j_or]), "epe_at_oracle": orc,
-        "gap": sel - orc, "gap_pct": 100.0 * (sel - orc) / orc if orc else float("nan"),
-        "final_iter": int(iters[-1]), "epe_at_final": fin,
-        "stopped_at": int(stopped_at), "n_traced": len(rows),
-        "loss_at_selected": rows[j_sel]["loss"], "loss_at_oracle": rows[j_or]["loss"],
-    }
-
-
 def acc_label(t: float) -> str:
     """Column name that states the threshold, e.g. Acc1mm / Acc5cm."""
     return f"Acc{t * 1000:g}mm" if t < 0.01 else f"Acc{t * 100:g}cm"
 
 
-ARMS = ("zero", "nsfp", "joint", "trained")
+ARMS = ("zero", "trained")
 
 
 def _progress_header(arms: List[str], has_stiff: bool, focus: str) -> str:
     """Two-line header for the per-pair table. `focus` is the arm whose running
-    acc5_rel / angle_moving are tracked (the joint arm when it is being run)."""
-    W, both = 9, ("nsfp" in arms and "joint" in arms)
-    span_pair = W * len(arms)
-    span_run = W * len(arms) + (W if both else 0)
+    acc5_rel / angle_moving are tracked (the trained arm when it is being run)."""
+    W = 9
+    span_pair = span_run = W * len(arms)
     lead = f"{'#':>5}  {'pair':<30}"
     blank = f"{'':>5}  {'':<30}"
 
@@ -562,8 +488,6 @@ def _progress_header(arms: List[str], has_stiff: bool, focus: str) -> str:
     l1 += "running EPE (m)".center(span_run) + f"running {focus}".center(16)
     l2 = lead + "".join(f"{a:>{W}.{W}}" for a in arms) + " |"
     l2 += "".join(f"{a:>{W}.{W}}" for a in arms)
-    if both:
-        l2 += f"{'d(j-n)':>{W}}"
     l2 += f"{'acc5r':>8}{'th_mv':>8}"
     if has_stiff:
         l1 += "stiffness".center(9)
@@ -578,8 +502,6 @@ def _progress_row(i: int, total: int, rec: Dict, accs: Dict, arms: List[str],
     row += "".join(f"{rec['flow'][a]['epe']:>9.5f}" for a in arms)
     run = {a: accs[a].result() for a in arms}
     row += " |" + "".join(f"{run[a]['epe']:>9.5f}" for a in arms)
-    if "nsfp" in arms and "joint" in arms:
-        row += f"{run['joint']['epe'] - run['nsfp']['epe']:>+9.5f}"
     f = run[focus]
     row += f"{f['acc5_rel']:>8.3f}"
     am = f["moving"]["angle_moving"]
@@ -594,14 +516,14 @@ def evaluate(args) -> Dict:
     synthetic = args.synthetic_root is not None
 
     if synthetic:
-        from synthetic_loader import make_synthetic_dataloader
+        from data.synthetic_loader import make_synthetic_dataloader
         dl = make_synthetic_dataloader(
             args.synthetic_root, batch_size=args.batch_size,
             num_workers=args.num_workers, seed=args.seed, shuffle=not args.no_shuffle,
             num_points=args.num_points, frame_gap=args.frame_gap, scale=args.scale)
         split_name = f"synthetic:{os.path.basename(args.synthetic_root.rstrip('/'))}"
     else:
-        from dataloader import DEFAULT_ROOT, make_dataloader, set_seed
+        from data.dataloader import DEFAULT_ROOT, make_dataloader, set_seed
         set_seed(args.seed)
         dl = make_dataloader(
             args.split, batch_size=args.batch_size, num_workers=args.num_workers,
@@ -632,13 +554,6 @@ def evaluate(args) -> Dict:
                     accs[a].add_reduced(r["flow"][a])
         print(f"resumed {len(done)} pairs from {args.out}")
 
-    solve_kw = dict(device=dev, iters=args.iters, early_patience=args.early_patience,
-                    min_delta=args.min_delta, dist_thd=args.dist_thd,
-                    weight_decay=args.weight_decay,
-                    warmup=args.warmup, lr=args.lr, stiff_lr=args.stiff_lr,
-                    lam_arap=args.lam_arap, lam_logk=args.lam_logk,
-                    lam_smooth=args.lam_smooth, knn=args.knn, seed=args.seed)
-
     # --max-pairs is a TOTAL target, not a count of new work: resuming a 32-pair
     # JSON with --max-pairs 48 adds 16, and re-running it with 32 adds nothing.
     n_pairs, n_resumed, t_start = len(done), len(done), time.time()
@@ -650,12 +565,7 @@ def evaluate(args) -> Dict:
                 "root": args.synthetic_root or args.root, "device": dev,
                 "num_points": args.num_points, "frame_gap": args.frame_gap,
                 "scale": args.scale, "batch_size": args.batch_size,
-                "iters": args.iters, "warmup": args.warmup, "lr": args.lr,
-                "stiff_lr": args.stiff_lr, "early_patience": args.early_patience,
-                "min_delta": args.min_delta, "dist_thd": args.dist_thd,
-                "weight_decay": args.weight_decay,
-                "lam_arap": args.lam_arap, "lam_logk": args.lam_logk,
-                "lam_smooth": args.lam_smooth, "knn": args.knn,
+                "trained_ckpt": args.trained_ckpt, "knn": args.knn,
                 "motion_thresh": args.motion_thresh, "seed": args.seed,
                 "acc_thresh": list(at),
                 "shuffle": not args.no_shuffle, "arms": arms,
@@ -685,7 +595,7 @@ def evaluate(args) -> Dict:
             json.dump(snapshot(), fh, indent=2)
         os.replace(tmp, args.out)
 
-    focus = "joint" if "joint" in arms else ("nsfp" if "nsfp" in arms else arms[0])
+    focus = "trained" if "trained" in arms else arms[0]
     printed_header = False
     for batch in dl:
         if n_pairs >= args.max_pairs:
@@ -705,45 +615,20 @@ def evaluate(args) -> Dict:
 
         gt = sub["flow"] / args.scale                      # metres
         preds: Dict[str, torch.Tensor] = {}
-        stats: Dict[str, List[Dict]] = {}
-        traces: Dict[str, StepTrace] = {}
         ks = None
-
-        # Trace only while fewer than --trace pairs have been traced: it costs
-        # a metric evaluation per iteration, and it is a diagnostic, not a
-        # headline number.
-        want_trace = args.trace > 0 and n_pairs < args.trace
 
         if "zero" in arms:
             preds["zero"] = torch.zeros_like(gt)
-        for arm, stiff in (("nsfp", False), ("joint", True)):
-            if arm not in arms:
-                continue
-            kw = dict(solve_kw)
-            if want_trace:
-                traces[arm] = StepTrace(gt, args.scale, args.trace_every,
-                                        args.motion_thresh, at)
-                kw["trace_fn"] = traces[arm]
-            f, k, st = joint_nsfp.solve_batch(sub, stiffness=stiff, **kw)
-            preds[arm] = f / args.scale
-            stats[arm] = st
-            if stiff:
-                ks = k
         if trained is not None:
             with torch.no_grad():
                 o = trained(sub["pc1"].to(dev).float(), sub["pc2"].to(dev).float())
             preds["trained"] = o["flow"].cpu() / args.scale     # same units as the input
-            if ks is None and o["stiff_on"]:                     # joint arm wins if both run
+            if o["stiff_on"]:
                 ks = o["logk"].exp().cpu()
 
         for j, i in enumerate(need):
             rec = {"cls": keys[i][0], "episode": keys[i][1], "frame": keys[i][2],
-                   "flow": {},
-                   # where each fit stopped / which step it returned -- says
-                   # whether early stopping, not --iters, ended the fit
-                   "fit": {a: {"iters": int(stats[a][j]["iters"]),
-                               "best_iter": int(stats[a][j]["best_iter"])}
-                           for a in stats}}
+                   "flow": {}}
             for a in arms:
                 rec["flow"][a] = flow_metrics_once(preds[a][j:j + 1], gt[j:j + 1],
                                                    args.motion_thresh, at)
@@ -765,20 +650,7 @@ def evaluate(args) -> Dict:
                 if sel.sum() >= 20:
                     pc1_m = sub["pc1"][j].float() / args.scale
                     rec["stiffness_formula"] = stiffness_formula_record(
-                        pc1_m, gt[j].float(), ks[j].numpy(),
-                        preds["nsfp"][j].float() if "nsfp" in preds else None,
-                        sel, args.knn, args.lam_logk / args.lam_arap)
-            if want_trace and n_pairs < args.trace:
-                rec["trace"] = {}
-                for arm, tr in traces.items():
-                    if j < len(tr.pairs):
-                        rows = tr.pairs[j]
-                        st = stats[arm][j]
-                        rec["trace"][arm] = {
-                            "summary": trace_summary(rows, st["best_iter"],
-                                                     st["iters"]),
-                            "rows": rows,
-                        }
+                        pc1_m, gt[j].float(), ks[j].numpy(), sel, args.knn)
             records.append(rec)
             done.add(keys[i])
             n_pairs += 1
@@ -801,12 +673,18 @@ def load_trained(args, dev):
     if not args.trained_ckpt:
         raise SystemExit("--arms includes 'trained' but --trained-ckpt is not set "
                          "(the prefix train.py saved, e.g. ckpt/run)")
-    from stiffflow_split import JointModel, SplitCfg, load_models
-    cfg = SplitCfg(use_ptv3=not args.trained_no_ptv3, grid_size=args.trained_grid_size,
-                   num_iters=args.trained_num_iters)
+    from model.stiffflow_split import JointModel, SplitCfg, load_models
+    cfg_path = f"{args.trained_ckpt}_cfg.json"
+    if os.path.exists(cfg_path):               # written by train.py: the exact training config
+        with open(cfg_path) as fh:
+            cfg = SplitCfg(**json.load(fh))
+        print(f"trained model config from {cfg_path} (--trained-grid-size/-num-iters/-no-ptv3 ignored)")
+    else:
+        cfg = SplitCfg(use_ptv3=not args.trained_no_ptv3, grid_size=args.trained_grid_size,
+                       num_iters=args.trained_num_iters)
     model = JointModel(cfg).to(dev)
     load_models(model, args.trained_ckpt, dev)
-    model.use_stiffness = not args.trained_no_stiffness
+    model.use_stiffness = not args.trained_no_stiffness and cfg.stiff_start_step < 10 ** 9
     model.eval()
     return model
 
@@ -847,33 +725,6 @@ def report(out: Dict) -> None:
             print("  NOTE: the NSFP-standard Acc5/Acc10 (0.05/0.1 m) are saturated "
                   "for " + ", ".join(sat) + ";\n        they are kept only so the "
                   "numbers stay comparable with the NSFP paper.")
-    tr = [p for p in out.get("pairs", []) if p.get("trace")]
-    if tr:
-        print(f"\n--- step trace: where the loss stops vs where EPE is lowest "
-              f"({len(tr)} pairs) ---")
-        hdr = (f"{'arm':<8}{'sel_iter':>9}{'EPE@sel':>10}{'best_iter':>10}"
-               f"{'EPE@best':>10}{'gap':>10}{'gap%':>7}{'stopped':>8}")
-        print(hdr); print("-" * len(hdr))
-        arms_seen = [a for a in ARMS if any(a in p["trace"] for p in tr)]
-        for a in arms_seen:
-            rows = [p["trace"][a]["summary"] for p in tr if a in p["trace"]]
-            rows = [r for r in rows if r]
-            if not rows:
-                continue
-            def mean(k):
-                v = [r[k] for r in rows if r.get(k) == r.get(k)]
-                return sum(v) / len(v) if v else float("nan")
-            print(f"{a:<8}{mean('selected_iter'):>9.0f}{mean('epe_at_selected'):>10.5f}"
-                  f"{mean('oracle_iter'):>10.0f}{mean('epe_at_oracle'):>10.5f}"
-                  f"{mean('gap'):>+10.5f}{mean('gap_pct'):>7.1f}"
-                  f"{mean('stopped_at'):>8.0f}")
-        print("  sel_iter  = step the SELF-SUPERVISED loss picked (what the method does)")
-        print("  best_iter = step with the lowest EPE (oracle; needs GT, not usable)")
-        print("  gap       = what stopping on the loss instead of the GT costs you.")
-        print("              Small gap -> the stopping rule is fine. Large gap, with")
-        print("              best_iter near --iters -> raise --iters / --early-patience;")
-        print("              best_iter well before sel_iter -> it is overfitting Chamfer.")
-
     s = out.get("stiffness")
     if s:
         print(f"\n--- stiffness vs planted Young's modulus "
@@ -886,7 +737,7 @@ def report(out: Dict) -> None:
                 print(f"  {k:<16} {s[k]:>9.4f}{tail}")
         print("  rmse_log is in log-Pa, after removing the one unidentifiable "
               "scale factor. It is the number to quote.")
-    elif "joint" in out["flow"]:
+    elif "trained" in out["flow"]:
         print("\n  no stiffness ground truth on this split -- "
               "use --synthetic-root for the stiffness RMSE.")
     sf = out.get("stiffness_formula")
@@ -896,47 +747,22 @@ def report(out: Dict) -> None:
         print("  reference = the formula on the EXACT GT flow (best case for the formula)")
         print(f"  {'estimate':<14}{'spearman':>10}{'±se':>8}{'rmse_log':>10}{'slope':>10}"
               f"{'class_rho':>11}")
-        for est in ("joint", "nsfp_formula"):
+        for est in ("trained",):
             if est in sf:
                 e = sf[est]
                 print(f"  {est:<14}{e['spearman']:>10.3f}{e['spearman_se']:>8.3f}"
                       f"{e['rmse_log']:>10.3f}{e['slope']:>10.2f}"
                       f"{e.get('class_spearman', float('nan')):>11.3f}")
-        if "frac_at_bound" in sf.get("joint", {}):
-            print(f"  joint: {sf['joint']['frac_at_bound']*100:.1f}% of moving points have "
-                  "log k pinned at the StiffnessMLP bound (+-4).")
         print("  spearman/rmse_log/slope: per pair, then averaged. rmse_log in ln-units"
               " after one offset.\n  class_rho: rank agreement of per-class median k "
               "with the GT-flow formula.")
         pc = sf.get("per_class_log10k", {})
         if pc:
             print(f"\n  per-class median log10 k (sorted stiff -> soft by GT-flow formula)")
-            print(f"  {'class':<28}{'n':>4}{'gt':>8}{'joint':>8}{'nsfp_f':>8}")
+            print(f"  {'class':<28}{'n':>4}{'gt':>8}{'trained':>9}")
             for c, d in sorted(pc.items(), key=lambda kv: -kv[1]["gt"]):
                 print(f"  {c:<28}{d['n_pairs']:>4}{d['gt']:>8.2f}"
-                      f"{d.get('joint', float('nan')):>8.2f}"
-                      f"{d.get('nsfp_formula', float('nan')):>8.2f}")
-
-
-def selftest() -> None:
-    """Our EPE/Acc5/Acc10/angle must match nsfp.utils.scene_flow_metrics."""
-    from nsfp.utils import scene_flow_metrics
-    g = torch.Generator().manual_seed(0)
-    gt = torch.randn(2, 512, 3, generator=g) * 0.05
-    pred = gt + torch.randn(2, 512, 3, generator=g) * 0.01
-    ref = scene_flow_metrics(pred, gt)
-    ours = flow_metrics_once(pred, gt)
-    pairs = [("EPE", ref[0], ours["epe"]), ("Acc5", ref[1], ours["acc5"]),
-             ("Acc10", ref[2], ours["acc10"]), ("outlier", ref[3], ours["outlier"]),
-             ("angle", ref[4], ours["angle"])]
-    ok = True
-    for name, a, b in pairs:
-        d = abs(a - b)
-        flag = "ok" if d < 1e-5 else "MISMATCH"
-        ok &= d < 1e-5
-        print(f"  {name:<9} nsfp {a:.6f}   ours {b:.6f}   |d| {d:.2e}  {flag}")
-    print("selftest:", "PASS" if ok else "FAIL")
-    raise SystemExit(0 if ok else 1)
+                      f"{d.get('trained', float('nan')):>9.2f}")
 
 
 def main():
@@ -949,7 +775,7 @@ def main():
                     help="synth_fem.py output dir; enables the stiffness RMSE")
     ap.add_argument("--out", default=None, help="JSON path (default results/<split>.json)")
     ap.add_argument("--resume", action="store_true")
-    ap.add_argument("--arms", default="zero,nsfp,joint")
+    ap.add_argument("--arms", default="zero,trained", help="comma list of: zero, trained")
     ap.add_argument("--max-pairs", type=int, default=32)
     ap.add_argument("--batch-size", type=int, default=2)
     ap.add_argument("--num-points", type=int, default=2048)
@@ -959,21 +785,7 @@ def main():
     ap.add_argument("--no-shuffle", action="store_true")
     ap.add_argument("--motion-thresh", type=float, default=1e-3,
                     help="metres; ||gt|| above this counts as moving")
-    # solver
-    ap.add_argument("--iters", type=int, default=1000)
-    ap.add_argument("--warmup", type=int, default=200)
-    ap.add_argument("--lr", type=float, default=8e-3)
-    ap.add_argument("--stiff-lr", type=float, default=2e-3)
-    ap.add_argument("--early-patience", type=int, default=30)
-    ap.add_argument("--min-delta", type=float, default=1e-4)
-    ap.add_argument("--dist-thd", type=float, default=None)
-    ap.add_argument("--weight-decay", type=float, default=0.0,
-                    help="Adam L2 on the flow nets. Upstream NSFP effectively "
-                         "uses 1e-4 (see joint_nsfp.solve_pair)")
-    ap.add_argument("--lam-arap", type=float, default=1.0)
-    ap.add_argument("--lam-logk", type=float, default=1e-2)
-    ap.add_argument("--lam-smooth", type=float, default=0.1)
-    ap.add_argument("--knn", type=int, default=16)
+    ap.add_argument("--knn", type=int, default=16, help="kNN graph for the stiffness formula")
     # trained model (train.py); use the same settings it was trained with
     ap.add_argument("--trained-ckpt", default=None,
                     help="prefix of <prefix>_motion.pt / <prefix>_stiffness.pt from train.py")
@@ -992,24 +804,14 @@ def main():
                          "(default 0.001 0.002, matched to this dataset). The "
                          "NSFP-standard Acc5/Acc10 at 0.05/0.1 are reported "
                          "alongside regardless, for comparability.")
-    ap.add_argument("--trace", type=int, default=0, metavar="N",
-                    help="record metrics at EVERY optimization step for the "
-                         "first N pairs, and report where the loss-selected "
-                         "step sits against the lowest-EPE step. Diagnostic "
-                         "only -- the selection itself stays self-supervised.")
-    ap.add_argument("--trace-every", type=int, default=1, metavar="K",
-                    help="record every Kth step (default 1)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
 
-    if args.selftest:
-        selftest()
-    if "joint" in args.arms and args.iters <= args.warmup:
-        raise SystemExit(f"--iters {args.iters} <= --warmup {args.warmup}: the joint "
-                         "arm never records a best step and dies with "
-                         "KeyError: 'nsfp_loss'. Use --iters > --warmup.")
+    bad = set(args.arms.split(",")) - set(ARMS)
+    if bad:
+        raise SystemExit(f"unknown arm(s) {sorted(bad)}; choose from {ARMS}. NSFP is no longer "
+                         "run here -- its numbers are in results/nsfp_baseline/.")
     if args.out is None:
         tag = (os.path.basename(args.synthetic_root.rstrip("/")) if args.synthetic_root
                else args.split)

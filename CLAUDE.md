@@ -34,29 +34,51 @@ repo yet** — see §3 for what "the training scripts" actually are.
 
 ## 2. Layout
 
+> **Dec 9 restructure — read first.** Everything below §2's tree that talks about
+> `joint_nsfp.py`, `nsfp/`, `StiffnessMLP`, `run_tto.sh` or "test-time optimization" is
+> **historical**: that method was removed on Dec 9 (last present at commit `eaf4d3d`).
+> * The project's method is now the **trained PTv3 model**: `model/stiffflow_split.py`,
+>   trained by `train.py` (training only; per-epoch val uses `eval_flow.FlowAccumulator`,
+>   and `<out>_cfg.json` is saved beside the weights). §1's "no checkpoint, no epoch loop"
+>   predates `train.py` (PR #2) and is out of date.
+> * **All evaluation is `eval_flow.py`**, arms `zero` and `trained` only (reads
+>   `<ckpt>_cfg.json`). NSFP is a stored baseline: `results/nsfp_baseline/`, upstream clone
+>   in `baselines/Neural_Scene_Flow_Prior/` (upstream files at commit 0e4f403, unmodified, MIT, committed as plain files). PhysTwin's adapter +
+>   scorer are in `baselines/PhysTwin/` (tracked). No env needs `pytorch3d` any more.
+> * `model/arap.py` keeps the ARAP helpers (`knn_graph`, `edge_norm`, `arap_energy`) that
+>   `eval_flow.py`'s stiffness-formula check uses.
+> * `go_nogo.py`, `test_synthetic.py`, `stiffness_sanity.py` are in `tests/`; `SYNTHETIC.md` is in `notes/`.
+> * `synth_fem.py` is in `data/`; it writes to `data/synthetic_data/` by default (was `synthetic_d360/`).
+> * Data code is in `data/` (`from data.dataloader import ...`, `python data/<file>.py`),
+>   the sbatch wrapper `run_eval.sh` in `bash_scripts/`.
+
 ```
 /projects/vig/divs/Scene_Flow_Estimation/
 ├── README.md                 data download + loader usage (accurate; verified §6)
 ├── CLAUDE.md                 this file
-├── download_deform360.py     HuggingFace puller for brownu/deform360_processed
-├── dataloader.py             677 lines. Deform360Flow + the FROZEN class split
-├── splits/
-│   ├── deform360_index.json  cached episode scan, 1,627 usable episodes
-│   ├── deform360_classes.json  a *proposal* from --build-splits; NOT read by code
-│   └── {train,val,test}.json   derived from CLASS_SPLIT; also NOT read by code
-├── joint_nsfp.py             ENTRY POINT for the method. NSFP + stiffness fit
-├── stiffness_mlp.py          StiffnessMLP, kNN graph, ARAP energy, the penalty
-├── nsfp/                     vendored from the NSFP repo (Lilac-Lee/Neural_Scene_Flow_Prior)
-│   ├── model.py              Neural_Prior            <- USED
-│   ├── loss.py               my_chamfer_fn           <- USED (needs pytorch3d)
-│   ├── utils.py              EarlyStopping, scene_flow_metrics  <- USED
-│   ├── config.py             KITTI argparse          <- dead, unused
-│   ├── optimization.py       KITTI solver loop       <- dead, reference only
-│   ├── visualize.py          open3d/mayavi viz       <- dead, reference only
-│   └── requirements.txt      the NSFP repo's install notes (py3.7, torch 1.7.1)
-├── synth_fem.py              FEM generator: synthetic objects with PLANTED stiffness
-├── synthetic_loader.py       serves those through dataloader.py, + true stiffness
-└── go_nogo.py                Week-4 feasibility check: is stiffness recoverable at all?
+├── data/                     (Dec 9) everything that fetches or serves data; a package
+│   ├── download_deform360.py HuggingFace puller for brownu/deform360_processed
+│   ├── dataloader.py         677 lines. Deform360Flow + the FROZEN class split
+│   ├── synthetic_loader.py   serves synth_fem.py output through dataloader.py, + true stiffness
+│   ├── synth_fem.py          FEM generator: synthetic objects with PLANTED stiffness
+│   ├── synthetic_data/       default synth_fem.py output (contents gitignored; .gitkeep tracked)
+│   └── splits/               moved with dataloader.py (it resolves them next to __file__)
+│       ├── deform360_index.json  cached episode scan, 1,627 usable episodes
+│       ├── deform360_classes.json  a *proposal* from --build-splits; NOT read by code
+│       └── {train,val,test}.json   derived from CLASS_SPLIT; also NOT read by code
+├── model/                    (Dec 9) our model code; a package
+│   ├── stiffflow_split.py    MotionModel + StiffnessModel on a PTv3 trunk (train.py trains it)
+│   └── arap.py               kNN graph + ARAP energy, for eval_flow's stiffness-formula check
+├── train.py                  trains model/stiffflow_split.py; writes <out>_{motion,stiffness}.pt + _cfg.json
+├── eval_flow.py              THE evaluator: arms zero / trained, point-wise metrics, JSON
+├── bash_scripts/run_eval.sh  sbatch wrapper for eval_flow.py
+├── tests/
+│   ├── go_nogo.py            synthetic: is planted stiffness recoverable from bending? (GO/NO-GO)
+│   ├── test_synthetic.py     checks synth_fem.py output + the synthetic loader
+│   └── stiffness_sanity.py   is k = mu/E_arap a material property on real data? (temporal rho 0.305: no)
+└── baselines/
+    ├── Neural_Scene_Flow_Prior/  upstream NSFP code (0e4f403), unmodified; not imported by anything
+    └── PhysTwin/             (tracked) d360_to_phystwin.py + eval_phystwin.py + README
 
 /scratch/gupta.divyam/deform360_processed/processed/   the real data root (see §4 — EMPTY)
 /scratch/gupta.divyam/deform360_scripts/               a copy of the downloader + its logs
@@ -64,7 +86,7 @@ repo yet** — see §3 for what "the training scripts" actually are.
 
 ---
 
-## 3. The scripts and how they interlink  ← the main ask
+## 3. The scripts and how they interlink  (Nov 13 state — see the Dec 9 note in §2)
 
 ### There are two independent pipelines, and they meet at `dataloader.py`
 
@@ -280,7 +302,7 @@ frames in total, fps 30 everywhere, `n_points` min/median/max **536 / 6,358 / 9,
 
 ---
 
-## 5. Two blockers on `joint_nsfp.py` — it cannot run as committed
+## 5. (HISTORICAL — code removed Dec 9) Two blockers on `joint_nsfp.py`
 
 Both are in the import/call path, so they bite immediately. Neither has anything
 to do with the missing data; `--synthetic` hits them too.
@@ -343,7 +365,7 @@ The **synthetic chain runs end to end**, on CPU, in `/projects/vig/divs/envs/UFM
 
 ```bash
 P=/projects/vig/divs/envs/UFM/bin/python
-$P synth_fem.py --out <dir> --classes s05-rope-half --episodes 1 --points 512
+$P data/synth_fem.py --out <dir> --classes s05-rope-half --episodes 1 --points 512
 $P synthetic_loader.py <dir>
 $P go_nogo.py --root <dir>
 ```
@@ -413,7 +435,7 @@ evidence of a local run. It should not be in git.
    conda envs unasked.
 
 **Then, in rough dependency order:**
-4. Generate the **full synthetic set** (`python synth_fem.py --out synthetic_d360`,
+4. Generate the **full synthetic set** (`python data/synth_fem.py --out data/synthetic_data`,
    5 classes × 10 actions at 2048 points) and run a real `go_nogo.py` sweep over
    `--noise` / `--gap` / `--ref`. The Nov 13 run was a 1-episode smoke test and
    its NO-GO means nothing. The noise sweep is the useful part: it says how much

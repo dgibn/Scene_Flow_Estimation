@@ -9,23 +9,23 @@ selecting classes alone is usually not enough -- see --kinds / --light.
 
 Examples
     # what classes exist (animal guesses flagged)
-    python download_deform360.py --list
+    python data/download_deform360.py --list
 
     # size of the built-in animal set before committing to it
-    python download_deform360.py --preset animals --dry-run
+    python data/download_deform360.py --preset animals --dry-run
 
     # the real thing: every animal class, all files
-    python download_deform360.py --preset animals
+    python data/download_deform360.py --preset animals
 
     # point clouds + metadata + cameras only, for every animal class
-    python download_deform360.py --preset animals --geometry
+    python data/download_deform360.py --preset animals --geometry
 
     # just dog + cat + bear, first 3 episodes, no giant tars
-    python download_deform360.py --classes dog,cat,bear --max-episodes 3 --light
+    python data/download_deform360.py --classes dog,cat,bear --max-episodes 3 --light
 
     # metadata.json + split.json only, every class (~6 MB), to fill in an
     # earlier pcd-only pull
-    python download_deform360.py --all-classes --kinds sidecar
+    python data/download_deform360.py --all-classes --kinds sidecar
 """
 
 import argparse

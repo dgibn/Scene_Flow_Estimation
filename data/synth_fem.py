@@ -20,9 +20,9 @@ pts[t+1] == pts[t] + vels[t] / fps. Unlike Deform360, row i is also the same
 particle in every episode of an object, so stiffness can be pooled per object.
 
 Usage
-    python synth_fem.py --out synthetic_d360                 # every class, every action
-    python synth_fem.py --out synthetic_d360 --classes s01-dog-soft-limbs --episodes 2
-    python synth_fem.py --list
+    python data/synth_fem.py                                  # every class, every action -> data/synthetic_data/
+    python data/synth_fem.py --classes s01-dog-soft-limbs --episodes 2
+    python data/synth_fem.py --list
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ import numpy as np
 import scipy.sparse as sp
 
 FPS = 30
+SYNTH_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "synthetic_data")   # default output: data/synthetic_data/
 GRAVITY = np.array([0.0, -9.81, 0.0])
 
 # --------------------------------------------------------------------------- #
@@ -401,7 +402,7 @@ def run_episode(cls, ep, action, out, h=0.01, n_points=2048, seed=0, amp=None, v
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default="synthetic_d360")
+    ap.add_argument("--out", default=SYNTH_DIR, help="output root (default data/synthetic_data/)")
     ap.add_argument("--classes", help="comma-separated class names (default: all)")
     ap.add_argument("--episodes", type=int, help="first N actions per class (default: all 10)")
     ap.add_argument("--points", type=int, default=2048)

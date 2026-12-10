@@ -12,14 +12,14 @@ same way eval_flow.py scores everything else:
         pred = motion of the nearest PhysTwin vertices between t and t + gap,
                interpolated to each tracked point (inverse-distance, k nearest)
 
-Run from the Scene_Flow_Estimation folder (it imports eval_flow.py):
+Run from the Scene_Flow_Estimation folder (it imports eval_flow.py from the repo root):
 
     # 1. check the pipeline first: uses the tracked points as the "prediction",
     #    so the error must come out ~0
-    python eval_phystwin.py --root /path/to/processed --episode 043-dog/episode_0 --sanity
+    python baselines/PhysTwin/eval_phystwin.py --root /path/to/processed --episode 043-dog/episode_0 --sanity
 
     # 2. real run: PhysTwin's simulated vertex positions, one row per frame
-    python eval_phystwin.py --root /path/to/processed --episode 043-dog/episode_0 \
+    python baselines/PhysTwin/eval_phystwin.py --root /path/to/processed --episode 043-dog/episode_0 \
         --pred phystwin_vertices.npy \
         --source data/different_types/d360_dog_ep0/d360_source.json
 
@@ -28,7 +28,7 @@ world frame as Deform360 (true if the PhysTwin case was built from Deform360's
 camera calibration), where row 0 is Deform360 frame --pred-start. A .pkl from
 PhysTwin also works if it holds such an array; the script prints what it finds.
 
-Writes results/phystwin_<class>_<episode>.json and prints the numbers next to the
+Writes <repo>/results/phystwin_<class>_<episode>.json and prints the numbers next to the
 zero-motion baseline, with the same cutoffs as eval_flow.py.
 """
 
@@ -39,20 +39,16 @@ import json
 import os
 import pickle
 
-import sys
-import types
 
 import numpy as np
 import torch
 from scipy.spatial import cKDTree
 
-try:
-    from eval_flow import FlowAccumulator
-except ImportError:
-    # eval_flow.py imports joint_nsfp (and through it pytorch3d) at the top, but the
-    # metric code used here needs neither, so a machine without pytorch3d still works.
-    sys.modules["joint_nsfp"] = types.ModuleType("joint_nsfp")
-    from eval_flow import FlowAccumulator
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, REPO)                       # eval_flow.py lives at the repo root
+from eval_flow import FlowAccumulator  # noqa: E402
 
 
 def load_pred(path):
@@ -129,7 +125,7 @@ def score_by_id(args, pred_d360):
     res = {part: {a: accs[(a, part)].result() for a in ("zero", "phystwin")}
            for part in parts if count[part]}
     cls, ep = args.episode.split("/")[:2]
-    out = args.out or os.path.join("results", f"phystwin_{cls}_{ep}_byid.json")
+    out = args.out or os.path.join(REPO, "results", f"phystwin_{cls}_{ep}_byid.json")
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w") as f:
         json.dump(dict(episode=args.episode, match="id", pairs=count, train_frames=cut,
@@ -156,7 +152,7 @@ def main():
                     help="Deform360 frame of --pred row 0 (default: from --source, else "
                          "the interaction start)")
     ap.add_argument("--source", default=None,
-                    help="d360_source.json written by d360_to_phystwin.py: maps PhysTwin's "
+                    help="d360_source.json written by baselines/PhysTwin/d360_to_phystwin.py: maps PhysTwin's "
                          "frame back to Deform360's and gives the first frame")
     ap.add_argument("--sanity", action="store_true",
                     help="use the tracked points as the prediction; error should be ~0")
@@ -252,7 +248,7 @@ def main():
     res = {part: {a: accs[(a, part)].result() for a in ("zero", "phystwin")}
            for part in parts if count[part]}
     cls, ep = args.episode.split("/")[:2]
-    out = args.out or os.path.join("results", f"phystwin_{cls}_{ep}{'_sanity' if args.sanity else ''}.json")
+    out = args.out or os.path.join(REPO, "results", f"phystwin_{cls}_{ep}{'_sanity' if args.sanity else ''}.json")
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     with open(out, "w") as f:
         json.dump(dict(episode=args.episode, pairs=count, frames=[lo, hi + args.frame_gap],

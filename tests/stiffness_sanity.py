@@ -26,7 +26,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from scipy.stats import spearmanr
 
-MU = 0.01  # lam_logk / lam_arap, the placeholder values in stiffness_mlp.py
+MU = 0.01  # same constant as eval_flow.MU (was lam_logk / lam_arap of the removed StiffnessMLP)
 
 
 def arap_residual(P0, P1, nbr):

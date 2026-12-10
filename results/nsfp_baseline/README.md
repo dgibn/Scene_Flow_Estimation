@@ -1,5 +1,9 @@
 # NSFP baseline on Deform360 — 2026-12-07
 
+> **2026-12-09:** the NSFP code (`nsfp/`, `joint_nsfp.py`, the `nsfp`/`joint` arms of
+> `eval_flow.py`) was removed from the repo. These numbers are the stored record; to
+> re-run them, check out commit `eaf4d3d`, where the commands below still work.
+
 Real Deform360 only (no synthetic data). Scored by `eval_flow.py`, the project's
 evaluation pipeline: point-wise accumulation, metres, object protocol
 (class-disjoint), 2048 points, frame gap 5, seed 0, `--scale 100`, `dist_thd None`.
@@ -58,8 +62,8 @@ convention) counts static points as π/2 — quote θ moving. Test EPE / Acc2mm 
 
 ```
 DEFORM360_ROOT=/scratch/gupta.divyam/deform360_processed/processed
-bash run_eval.sh test --arms zero,nsfp --max-pairs 512 --out results/nsfp_baseline/test_A_pipeline.json
-bash run_eval.sh test --arms zero,nsfp --max-pairs 512 --iters 5000 --weight-decay 1e-4 \
+bash bash_scripts/run_eval.sh test --arms zero,nsfp --max-pairs 512 --out results/nsfp_baseline/test_A_pipeline.json
+bash bash_scripts/run_eval.sh test --arms zero,nsfp --max-pairs 512 --iters 5000 --weight-decay 1e-4 \
      --out results/nsfp_baseline/test_B_paper.json
 ```
 `--weight-decay` was added to `eval_flow.py` / `joint_nsfp.solve_pair` for this

@@ -1,17 +1,21 @@
 """
-Train / evaluate the split motion + stiffness model on Deform360 (via your dataloader.py).
+Train the split motion + stiffness model on Deform360 (via data/dataloader.py).
 
     python train.py                                          # full model
     python train.py --no_stiffness --out ckpt/motion_only    # ablation
     python train.py --no_ptv3 --epochs 1 --steps_per_epoch 20   # dry run, no Pointcept
-    python train.py --eval_only --eval_split test            # quick test numbers
-For the numbers in the report, score every method with eval_flow.py instead
-(--arms zero,nsfp,trained --trained-ckpt ckpt/run), so all use the same metrics.
+Training only. Each epoch it scores the val split with eval_flow.py's FlowAccumulator
+(the same metric code as the reported numbers) and keeps the lowest-EPE checkpoint.
+Evaluate a checkpoint with eval_flow.py:
+    python eval_flow.py --split test --arms zero,trained --trained-ckpt ckpt/run
+<out>_cfg.json is written next to the weights so eval_flow.py rebuilds the same model.
 The data path comes from DEFAULT_ROOT in dataloader.py; --root is only an optional override.
 """
 import argparse
 import collections
+import dataclasses
 import functools
+import json
 import os
 import random
 import re
@@ -20,9 +24,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, Sampler
 
-import dataloader as dl
-from dataloader import Deform360Flow, set_seed
-from stiffflow_split import (JointModel, SplitCfg, build_optimizer, evaluate,
+import data.dataloader as dl
+from data.dataloader import Deform360Flow, set_seed
+from eval_flow import FlowAccumulator
+from model.stiffflow_split import (JointModel, SplitCfg, build_optimizer,
                              load_models, save_models, train_step)
 
 FAMILIES = ("cloth", "foam", "food", "other", "paper", "plastic", "plush", "rope")
@@ -111,6 +116,17 @@ def loader_kwargs(args):
                 worker_init_fn=functools.partial(dl._worker_init, base_seed=args.seed))
 
 
+@torch.no_grad()
+def validate(model, loader, device):
+    """Point-wise val metrics, accumulated exactly as eval_flow.py does (metres)."""
+    model.eval()
+    acc = FlowAccumulator()
+    for batch in loader:
+        pc1, pc2, gt = (batch[k].to(device).float() for k in ("pc1", "pc2", "flow"))
+        acc.add(model(pc1, pc2)["flow"], gt)
+    return acc.result()
+
+
 def get_args():
     p = argparse.ArgumentParser()
     # data
@@ -133,12 +149,6 @@ def get_args():
     p.add_argument("--log_every", type=int, default=20)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--resume", action="store_true", help="continue from <out>_last.pt if it exists (after a time-limit stop)")
-    p.add_argument("--eval_only", action="store_true", help="load --out checkpoints and evaluate")
-    p.add_argument("--eval_split", type=str, default="test", choices=("val", "test"))
-    p.add_argument("--thr", type=float, nargs=2, default=(0.001, 0.002),
-                   help="accuracy thresholds in metres (same as eval_flow.py)")
-    p.add_argument("--move_thr", type=float, default=0.001,
-                   help="a point counts as 'moving' above this GT motion (m), same as eval_flow.py")
     # model / ablations
     p.add_argument("--no_ptv3", action="store_true", help="use the tiny fallback backbone")
     p.add_argument("--ptv3_in_pad", type=int, default=8, help="zero-pad PTv3 input channels to a multiple of this (0 = off)")
@@ -169,22 +179,9 @@ def main():
         stiff_start_step=10 ** 9 if args.no_stiffness else args.warmup_steps,
         w_arap=args.w_arap, w_episode=args.w_episode, w_family=args.w_family, w_chamfer=args.w_chamfer)
     model = JointModel(cfg).to(device)
+    with open(f"{args.out}_cfg.json", "w") as fh:          # read back by eval_flow.load_trained
+        json.dump(dataclasses.asdict(cfg), fh, indent=2)
     print(f"device={device}  params={sum(p.numel() for p in model.parameters()) / 1e6:.2f}M  ptv3={cfg.use_ptv3}")
-
-    # ------------------------------------------------------------ eval only
-    if args.eval_only:
-        load_models(model, args.out, device)
-        ds = make_ds(args.eval_split, args, stride=args.val_stride)
-        loader = DataLoader(ds, batch_size=8, shuffle=False, **loader_kwargs(args))
-        # Evaluate the model the way it was trained. Switching stiffness off on weights
-        # trained with it on is not an ablation (the motion head was trained to expect the
-        # refinement step). The ablation is a separate run trained with --no_stiffness.
-        model.use_stiffness = not args.no_stiffness
-        res = evaluate(model, loader, device, thr=tuple(args.thr), move_thr=args.move_thr)
-        print(f"[{args.eval_split}] {'motion only' if args.no_stiffness else 'full model'}: {res['overall']}")
-        for i, b in enumerate(res["by_motion_bin"]):
-            print(f"    motion bin {i}: {b}")
-        return
 
     # ------------------------------------------------------------ data
     train_ds = make_ds("train", args)
@@ -230,11 +227,11 @@ def main():
             step += 1
 
         model.use_stiffness = not args.no_stiffness and step >= cfg.stiff_start_step
-        res = evaluate(model, val_dl, device, thr=tuple(args.thr), move_thr=args.move_thr)
-        epe = res["overall"]["epe"]
-        print(f"== epoch {epoch} val: {res['overall']}")
-        for i, b in enumerate(res["by_motion_bin"]):
-            print(f"   motion bin {i}: {b}")
+        res = validate(model, val_dl, device)
+        epe = res["epe"]
+        print(f"== epoch {epoch} val: EPE {epe:.6f} m  acc1mm {res['acc_t1']:.4f}  acc2mm {res['acc_t2']:.4f}"
+              f"  | moving ({res['moving']['frac']:.1%}): EPE {res['moving']['epe']:.6f} m"
+              f"  angle {res['moving']['angle_moving']:.4f} rad")
         if epe < best:
             best = epe
             save_models(model, args.out)

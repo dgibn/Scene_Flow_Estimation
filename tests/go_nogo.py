@@ -14,8 +14,8 @@ at all), then with --noise to mimic flow estimation error.
 Only particles that actually moved are scored: a region that never moves gives
 no evidence either way, for this check or for the method.
 
-    python go_nogo.py --root synthetic_d360
-    python go_nogo.py --root synthetic_d360 --noise 0.001 --gap 3
+    python tests/go_nogo.py --root data/synthetic_data
+    python tests/go_nogo.py --root data/synthetic_data --noise 0.001 --gap 3
 
 Scores are reported per episode and pooled per object (a particle counts as
 soft if it bent a lot in any episode; synthetic particles are the same across
@@ -87,7 +87,7 @@ def auc(score, positive):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", default="synthetic_d360")
+    ap.add_argument("--root", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "synthetic_data"))
     ap.add_argument("--classes", help="comma-separated (default: all under root)")
     ap.add_argument("--k", type=int, default=12, help="neighbours per particle")
     ap.add_argument("--gap", type=int, default=1, help="frames between compared clouds")

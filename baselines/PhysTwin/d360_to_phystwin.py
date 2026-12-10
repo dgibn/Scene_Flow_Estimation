@@ -22,11 +22,15 @@ configs set reverse_z), with "up" found from the hull's flat underside.
 plus calibrate.pkl (camera-to-world, 3 cameras), metadata.json, split.json (Deform360's
 own train/test cut, so PhysTwin's "future prediction" frames are the dataset's test
 frames), color/<cam>/<frame>.png for PhysTwin's visualisations, and d360_source.json,
-which records which Deform360 frame is PhysTwin frame 0 (eval_phystwin.py --pred-start).
+which records which Deform360 frame is PhysTwin frame 0 (baselines/PhysTwin/eval_phystwin.py --pred-start).
 
-    python d360_to_phystwin.py \
+    python baselines/PhysTwin/d360_to_phystwin.py \
         --episode /scratch/$USER/deform360/processed/043-dog/episode_0 \
-        --case d360_dog_ep0 --out ./data/different_types
+        --case d360_dog_ep0 --out <PhysTwin checkout>/data/different_types
+
+--out defaults to ./data/different_types relative to where you run it, i.e. it assumes
+you run it from inside a PhysTwin checkout. Pass --out explicitly when running from this
+repo, or the case lands inside this repo's own data/ package.
 
 Name cloth cases with "cloth" in them (e.g. d360_wipe_cloth_ep0): PhysTwin picks its
 cloth settings from the case name.

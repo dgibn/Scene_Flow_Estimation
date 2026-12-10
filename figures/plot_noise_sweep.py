@@ -1,7 +1,7 @@
 """Figure: stiffness recovery score vs. motion error (go_nogo.py, synthetic data).
 
 Numbers are the pooled per-object AUC from
-    python3 go_nogo.py --root synthetic_d360 --ref pair --gap 5 --noise <n>
+    python3 tests/go_nogo.py --root data/synthetic_data --ref pair --gap 5 --noise <n>
 Rerun those and update NOISE_MM / AUC if the data or settings change.
 """
 import matplotlib
