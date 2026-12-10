@@ -6,9 +6,9 @@ from scratch on Deform360's train split. No pretrained weights.
 This is a reimplementation in plain PyTorch, not the official code: the official
 repo (github.com/DylanWusee/PointPWC) needs PyTorch 1.5 and compiled CUDA ops.
 It follows the paper's design (4-level pyramid, patch-to-patch cost volume,
-warping, multi-scale loss with alpha = 0.02/0.04/0.08/0.16). Neighbour sums are
-replaced by means, plus a LayerNorm after each PointConv layer, to keep it
-stable (see the top of `pointpwc.py`).
+warping, multi-scale loss with alpha = 0.02/0.04/0.08/0.16, batch norm after
+every layer). Neighbour sums are replaced by means to keep activations stable
+(see the top of `pointpwc.py`).
 
 PointPWC-Net predicts motion only. Its stiffness is eval_flow's formula
 k = mu / E_arap on its predicted flow.

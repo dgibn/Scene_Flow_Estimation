@@ -107,6 +107,10 @@ def main():
     val_idx = ([] if val is None else
                np.random.default_rng(0).choice(len(val), min(args.val_pairs, len(val)),
                                                replace=False).tolist())
+    if val_idx:                       # the number to beat: predict no motion at all
+        g = torch.stack([val[i]["flow"] for i in val_idx]).norm(dim=-1) / args.scale
+        print(f"  val  zero-motion EPE {1000 * g.mean().item():.3f} mm   moving "
+              f"{1000 * g[g > 1e-3].mean().item():.3f} mm   (beat these)", flush=True)
 
     model = PointPWC().to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)

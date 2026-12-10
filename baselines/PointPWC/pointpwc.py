@@ -21,9 +21,9 @@ What follows the paper:
 What is our choice (the paper leaves it open or it differs for this data):
     input is xyz only (no colour); channel widths 32/64/128/256; each level
     predicts a correction added to the upsampled flow from the level below;
-    neighbour sums replaced by means and a LayerNorm after each PointConv (the
-    official code relies on batch norm; without either, activations blow up
-    across the four levels).
+    neighbour sums replaced by means. Batch norm after every layer, as in the
+    official code: it standardises each channel across points, which is what
+    keeps the features informative at Deform360's millimetre scale.
 
 Units: the network works in whatever units it is given and returns flow in
 the same units. Deform360 is fed at --scale 100 (centimetres), as in eval_flow.
@@ -82,10 +82,22 @@ def upsample(dst: torch.Tensor, src: torch.Tensor, x: torch.Tensor, k: int = 3) 
     return (gather(x, idx) * w[..., None]).sum(2)
 
 
+class BN(nn.Module):
+    """BatchNorm over the last (channel) dim of a (..., C) tensor: each channel
+    is standardised across every point in the batch, as the official code does."""
+
+    def __init__(self, c: int):
+        super().__init__()
+        self.bn = nn.BatchNorm1d(c)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.bn(x.reshape(-1, x.shape[-1])).reshape(x.shape)
+
+
 def mlp(sizes: List[int]) -> nn.Sequential:
     layers: List[nn.Module] = []
     for a, b in zip(sizes[:-1], sizes[1:]):
-        layers += [nn.Linear(a, b), nn.LeakyReLU(0.1, inplace=True)]
+        layers += [nn.Linear(a, b), BN(b), nn.LeakyReLU(0.1, inplace=True)]
     return nn.Sequential(*layers)
 
 
@@ -101,7 +113,7 @@ class WeightNet(nn.Module):
         sizes = [3, *hidden, out]
         layers: List[nn.Module] = []
         for a, b in zip(sizes[:-1], sizes[1:]):
-            layers += [nn.Linear(a, b), nn.ReLU(inplace=True)]
+            layers += [nn.Linear(a, b), BN(b), nn.ReLU(inplace=True)]
         self.net = nn.Sequential(*layers)
 
     def forward(self, rel: torch.Tensor) -> torch.Tensor:
@@ -116,7 +128,7 @@ class PointConv(nn.Module):
         self.k = k
         self.wnet = WeightNet(wout)
         self.lin = nn.Linear((cin + 3) * wout, cout)
-        self.norm = nn.LayerNorm(cout)
+        self.norm = BN(cout)
 
     def forward(self, xyz: torch.Tensor, feat: Optional[torch.Tensor],
                 centres: Optional[torch.Tensor] = None) -> torch.Tensor:
