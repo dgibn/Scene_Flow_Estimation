@@ -11,6 +11,10 @@ run from this repo; its numbers are in results/nsfp_baseline/.
     python eval_flow.py --split test  --trained-ckpt ckpt/run --max-pairs 512
     python eval_flow.py --synthetic-root data/synthetic_data --trained-ckpt ckpt/run
                                      # + stiffness RMSE against planted E
+    python eval_flow.py --episodes 043-dog/episode_0,123-pipe-cleaner/episode_0 \
+        --phystwin-cases ../PhysTwin/data/different_types --trained-ckpt ckpt/run
+                                     # the same recordings PhysTwin was fitted to,
+                                     # every pair, split into fit / held-out frames
 
 
 FLOW METRICS  (the definitions as given; computed in METRES, per point)
@@ -116,10 +120,12 @@ import json
 import math
 import os
 import time
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import numpy as np
 import torch
+
+import data.dataloader as _d360
 
 EPS = 1e-20
 MU = 0.01            # formula k = MU / E_arap; scores are invariant to it
@@ -511,6 +517,91 @@ def _progress_row(i: int, total: int, rec: Dict, accs: Dict, arms: List[str],
     return row
 
 
+# --------------------------------------------------------------------------- #
+# --episodes: score chosen recordings, to line up with the PhysTwin baseline
+# --------------------------------------------------------------------------- #
+
+class MaskedDeform360Flow(_d360.Deform360Flow):
+    """Deform360Flow that only uses some particles of some recordings.
+
+    PhysTwin models the object only (for the rope recording that drops the
+    robot's own points), so the methods compared with it get the same points.
+    The mask is per particle row, and rows are the same particle in every frame.
+    """
+
+    def __init__(self, *a, point_masks: Optional[Dict] = None, **kw):
+        super().__init__(*a, **kw)
+        self.point_masks = point_masks or {}
+
+    def _frame(self, e, t):
+        d = super()._frame(e, t)
+        m = self.point_masks.get(e["key"])
+        return d if m is None else {"pts": d["pts"][m]}
+
+
+def phystwin_masks(case_root: str, wanted: Dict[str, Dict], root: str,
+                   near: float) -> Dict[str, np.ndarray]:
+    """Per recording, the particles within `near` m of what PhysTwin was fitted to.
+
+    Reads every <case>/d360_source.json under case_root (written by
+    baselines/PhysTwin/d360_to_phystwin.py), maps the case's first frame back to
+    Deform360's frame and keeps the tracked particles close to it.
+    """
+    import glob
+    import pickle
+    masks = {}
+    for sp in sorted(glob.glob(os.path.join(case_root, "*", "d360_source.json"))):
+        with open(sp) as f:
+            src = json.load(f)
+        key = "/".join(os.path.normpath(str(src["episode"])).split(os.sep)[-2:])
+        if key not in wanted:
+            continue
+        with open(os.path.join(os.path.dirname(sp), "final_data.pkl"), "rb") as f:
+            obj = np.asarray(pickle.load(f)["object_points"][0], np.float64)
+        Minv = np.linalg.inv(np.asarray(src["to_phystwin"], float))
+        obj = obj @ Minv[:3, :3].T + Minv[:3, 3]           # PhysTwin frame -> Deform360
+        e = wanted[key]
+        pts = np.load(os.path.join(root, e["cls"], e["ep"], "pcd_clean",
+                                   f"{int(src['start_frame']):06d}.npz"))["pts"]
+        q, o = torch.from_numpy(pts).double(), torch.from_numpy(obj)
+        d = torch.cat([torch.cdist(c, o).min(1).values for c in q.split(4096)])
+        masks[key] = (d < near).numpy()
+        print(f"  {key}: using {int(masks[key].sum())} of {len(pts)} particles "
+              f"(within {near * 1000:g} mm of PhysTwin case "
+              f"{os.path.basename(os.path.dirname(sp))})")
+    missing = sorted(set(wanted) - set(masks))
+    if missing:
+        raise SystemExit(f"no PhysTwin case under {case_root} for: {', '.join(missing)}")
+    return masks
+
+
+def episode_part(rec: Dict, cuts: Dict[str, int], gap: int) -> Optional[str]:
+    """'fit' if both frames are before Deform360's own test cut, else 'predict'.
+    Same rule baselines/PhysTwin/eval_phystwin.py uses, so the two tables line up."""
+    cut = cuts.get(f"{rec['cls']}/{rec['episode']}")
+    if cut is None:
+        return None
+    return "fit" if rec["frame"] + gap < cut else "predict"
+
+
+def by_episode(records: List[Dict], arms: List[str], cuts: Dict[str, int], gap: int,
+               motion_thresh: float, at: tuple) -> Dict:
+    """Point-wise totals per recording and per part (all / fit / predict)."""
+    groups: Dict[str, Dict[str, Dict[str, FlowAccumulator]]] = {}
+    for r in records:
+        key = f"{r['cls']}/{r['episode']}"
+        if key not in cuts:
+            continue
+        g = groups.setdefault(key, {})
+        for part in ("all", episode_part(r, cuts, gap)):
+            acc = g.setdefault(part, {a: FlowAccumulator(motion_thresh, at) for a in arms})
+            for a in arms:
+                if a in r["flow"]:
+                    acc[a].add_reduced(r["flow"][a])
+    return {k: {p: {a: acc.result() for a, acc in g[p].items()} for p in g}
+            for k, g in groups.items()}
+
+
 def evaluate(args) -> Dict:
     dev = "cpu" if args.cpu or not torch.cuda.is_available() else "cuda"
     synthetic = args.synthetic_root is not None
@@ -522,6 +613,38 @@ def evaluate(args) -> Dict:
             num_workers=args.num_workers, seed=args.seed, shuffle=not args.no_shuffle,
             num_points=args.num_points, frame_gap=args.frame_gap, scale=args.scale)
         split_name = f"synthetic:{os.path.basename(args.synthetic_root.rstrip('/'))}"
+    elif args.episodes:
+        import functools
+        from torch.utils.data import DataLoader
+        root = args.root or _d360.DEFAULT_ROOT
+        _d360.set_seed(args.seed)
+        index = {e["key"]: e for e in _d360.cache_index(root)}
+        keys = [k.strip().strip("/") for k in args.episodes.split(",") if k.strip()]
+        bad = [k for k in keys if k not in index]
+        if bad:
+            raise SystemExit(f"not in the Deform360 index: {', '.join(bad)} "
+                             f"(write them as class/episode_N, e.g. 043-dog/episode_0)")
+        wanted = {k: index[k] for k in keys}
+        cuts = {k: int(e["test_range"][0]) for k, e in wanted.items()}
+        masks = (phystwin_masks(args.phystwin_cases, wanted, root, args.phystwin_near)
+                 if args.phystwin_cases else None)
+        # split="all": take these recordings whatever split their class sits in;
+        # evaluation mode (no augmentation, fixed sampling) is still on.
+        ds = MaskedDeform360Flow(
+            split="all", root=root, seed=args.seed, protocol="object",
+            num_points=args.num_points, frame_gap=args.frame_gap, scale=args.scale,
+            stride=args.stride, augment=False, deterministic=True,
+            episodes=list(wanted.values()), point_masks=masks)
+        gen = torch.Generator()
+        gen.manual_seed(args.seed)
+        dl = DataLoader(ds, batch_size=args.batch_size, shuffle=not args.no_shuffle,
+                        num_workers=args.num_workers, generator=gen,
+                        worker_init_fn=functools.partial(_d360._worker_init,
+                                                         base_seed=args.seed),
+                        persistent_workers=args.num_workers > 0)
+        split_name = "episodes:" + ",".join(keys)
+        print(f"{len(ds)} pairs from {len(keys)} recordings "
+              f"(frame gap {args.frame_gap}, stride {args.stride})")
     else:
         from data.dataloader import DEFAULT_ROOT, make_dataloader, set_seed
         set_seed(args.seed)
@@ -531,6 +654,10 @@ def evaluate(args) -> Dict:
             shuffle=not args.no_shuffle, num_points=args.num_points,
             frame_gap=args.frame_gap, scale=args.scale, protocol=args.protocol)
         split_name = args.split
+    if not args.episodes:
+        cuts = {}
+    if args.max_pairs is None:            # --episodes: every pair; otherwise 32
+        args.max_pairs = len(dl.dataset) if args.episodes else 32
 
     arms = [a for a in ARMS if a in args.arms.split(",")]
     trained = load_trained(args, dev) if "trained" in arms else None
@@ -581,6 +708,8 @@ def evaluate(args) -> Dict:
             "flow": {a: accs[a].result() for a in arms},
             "stiffness": stiffness_pooled(records, args.stiff_align),
             "stiffness_formula": stiffness_formula_pooled(records),
+            "by_episode": by_episode(records, arms, cuts, args.frame_gap,
+                                     args.motion_thresh, at),
             "pairs": [{k: v for k, v in r.items() if not k.startswith("_")}
                       for r in records],
         }
@@ -629,6 +758,9 @@ def evaluate(args) -> Dict:
         for j, i in enumerate(need):
             rec = {"cls": keys[i][0], "episode": keys[i][1], "frame": keys[i][2],
                    "flow": {}}
+            part = episode_part(rec, cuts, args.frame_gap)
+            if part:
+                rec["part"] = part
             for a in arms:
                 rec["flow"][a] = flow_metrics_once(preds[a][j:j + 1], gt[j:j + 1],
                                                    args.motion_thresh, at)
@@ -764,6 +896,26 @@ def report(out: Dict) -> None:
                 print(f"  {c:<28}{d['n_pairs']:>4}{d['gt']:>8.2f}"
                       f"{d.get('trained', float('nan')):>9.2f}")
 
+    be = out.get("by_episode")
+    if be:
+        names = {"all": "all pairs", "fit": "fit frames", "predict": "held-out"}
+        print(f"\n--- per recording, EPE in mm (same fit / held-out cut as "
+              f"eval_phystwin.py) ---")
+        arms = list(out["flow"])
+        hdr = f"{'recording':<28}{'part':<12}" + "".join(
+            f"{a + ' all':>12}{a + ' mov':>12}" for a in arms)
+        print(hdr); print("-" * len(hdr))
+        for key in sorted(be):
+            for part in ("all", "fit", "predict"):
+                if part not in be[key]:
+                    continue
+                r = be[key][part]
+                cells = "".join(f"{fmt(1000 * r[a]['epe'], 12)}"
+                                f"{fmt(1000 * r[a]['moving']['epe'], 12)}" for a in arms)
+                print(f"{key:<28}{names[part]:<12}{cells}")
+        print("  all = every scored point, mov = points that moved more than "
+              f"{out['config']['motion_thresh'] * 1000:g} mm")
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
@@ -776,7 +928,20 @@ def main():
     ap.add_argument("--out", default=None, help="JSON path (default results/<split>.json)")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--arms", default="zero,trained", help="comma list of: zero, trained")
-    ap.add_argument("--max-pairs", type=int, default=32)
+    ap.add_argument("--max-pairs", type=int, default=None,
+                    help="default 32, or every pair when --episodes is given")
+    ap.add_argument("--episodes", default=None, metavar="CLS/EP,...",
+                    help="score only these recordings, e.g. 043-dog/episode_0,"
+                         "123-pipe-cleaner/episode_0 (ignores --split), and report "
+                         "each one split into fit / held-out frames like eval_phystwin.py")
+    ap.add_argument("--phystwin-cases", default=None, metavar="DIR",
+                    help="with --episodes: PhysTwin's data/different_types folder. "
+                         "Only the particles PhysTwin modelled are used (drops the "
+                         "robot's points in the rope recording)")
+    ap.add_argument("--phystwin-near", type=float, default=0.01,
+                    help="metres: keep particles this close to the PhysTwin case")
+    ap.add_argument("--stride", type=int, default=1,
+                    help="with --episodes: use every Nth first frame")
     ap.add_argument("--batch-size", type=int, default=2)
     ap.add_argument("--num-points", type=int, default=2048)
     ap.add_argument("--frame-gap", type=int, default=5)
@@ -814,7 +979,7 @@ def main():
                          "run here -- its numbers are in results/nsfp_baseline/.")
     if args.out is None:
         tag = (os.path.basename(args.synthetic_root.rstrip("/")) if args.synthetic_root
-               else args.split)
+               else "episodes" if args.episodes else args.split)
         args.out = os.path.join("results", f"eval_{tag}.json")
 
     out = evaluate(args)
