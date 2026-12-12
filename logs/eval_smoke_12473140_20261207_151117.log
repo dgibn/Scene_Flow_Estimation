@@ -1,0 +1,31 @@
+=== scene-flow evaluation (smoke) ===
+date      : 2026-12-07T15:11:17-05:00
+host      : d3169
+slurm job : 12473140
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 08b306c
+dirty     :  M eval_flow.py  M joint_nsfp.py ?? CLAUDE.md ?? baselines/ ?? notes/ 
+data root : /tmp/claude-102482/s/481643708400/scratchpad/syn
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --synthetic-root /tmp/claude-102482/s/481643708400/scratchpad/syn --batch-size 1 --num-points 256 --iters 230 --early-patience 10000 --max-pairs 2 --num-workers 0 --out /projects/vig/divs/Scene_Flow_Estimation/results/smoke.json --arms zero,nsfp --weight-decay 1e-4 --out /tmp/claude-102482/s/481643708400/scratchpad/smoke_wd.json --cpu
+=====================================
+                                     this-pair EPE (m)    running EPE (m)    running nsfp  
+    #  pair                               zero     nsfp |     zero     nsfp   acc5r   th_mv
+    1  s05-rope-half/episode_0/f0064   0.00475  0.00142 |  0.00475  0.00142   0.004   0.182
+    2  s05-rope-half/episode_0/f0034   0.00023  0.00090 |  0.00249  0.00116   0.002   0.182
+
+=== synthetic:syn  (2 pairs, 256 pts, gap 5, 13s) ===
+arm                EPE (m)   Acc1mm   Acc2mm   theta  th_mov  Acc5rel  Acc10rel   Acc5  Acc10  degen
+----------------------------------------------------------------------------------------------------
+zero               0.00249    0.607    0.639   1.571     n/a    0.037     0.037  1.000  1.000  1.000
+nsfp               0.00116    0.635    0.871   1.074   0.182    0.002     0.049  1.000  1.000  0.037
+
+  points: 512   moving (>0.001 m): 39.3% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  Acc1mm/Acc2mm = fraction of points with EPE under 1 mm / 2 mm (absolute only).
+  NOTE: the NSFP-standard Acc5/Acc10 (0.05/0.1 m) are saturated for zero, nsfp;
+        they are kept only so the numbers stay comparable with the NSFP paper.
+
+wrote /tmp/claude-102482/s/481643708400/scratchpad/smoke_wd.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_smoke_12473140_20261207_151117.log

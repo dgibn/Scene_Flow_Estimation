@@ -1,0 +1,37 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-11-16T17:13:54-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? eval_flow.py ?? run_eval.sh ?? run_tto.sh 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --max-pairs 6 --out results/_v.json
+=====================================
+    #  pair                               zero     nsfp    joint |   r_zero   r_nsfp  r_joint   d(j-n)   acc5r   th_mv
+                                     <-- EPE (m), this pair -->  |<-- running EPE (m) -->                running joint
+    1  046-sponge/episode_6/f0225      0.00213  0.00041  0.00043 |  0.00213  0.00041  0.00043 +0.00002   0.015   0.171
+    2  090-sloth/episode_7/f0373       0.00825  0.00311  0.00317 |  0.00519  0.00176  0.00180 +0.00004   0.016   0.282
+    3  046-sponge/episode_7/f0247      0.00107  0.00042  0.00070 |  0.00381  0.00131  0.00143 +0.00012   0.011   0.318
+    4  117-bubble-wrap-cloth/episode_  0.00526  0.00116  0.00093 |  0.00417  0.00127  0.00131 +0.00003   0.019   0.266
+    5  062-banana/episode_1/f0186      0.00508  0.00054  0.00082 |  0.00436  0.00113  0.00121 +0.00008   0.050   0.242
+    6  118-envelope-cloth/episode_8/f  0.01127  0.00308  0.00306 |  0.00551  0.00145  0.00152 +0.00006   0.043   0.228
+
+=== val  (6 pairs, 2048 pts, gap 5, 40s) ===
+arm                EPE (m)    Acc5  Acc5rel   Acc10  Acc10rel   theta  th_mov  outlier   degen
+----------------------------------------------------------------------------------------------
+zero               0.00551   1.000    0.000   1.000     0.000   1.571     n/a    1.000   1.000
+nsfp               0.00145   1.000    0.065   1.000     0.207   0.243   0.205    0.793   0.000
+joint              0.00152   1.000    0.043   1.000     0.156   0.267   0.228    0.844   0.000
+
+  points: 12,288   moving (>0.001 m): 88.8% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  NOTE: Acc5/Acc10 are saturated for zero, nsfp, joint (see the module docstring)
+        -- Acc5rel/Acc10rel are the informative columns.
+
+  no stiffness ground truth on this split -- use --synthetic-root for the stiffness RMSE.
+
+wrote results/_v.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_val_11911299_20261116_171354.log

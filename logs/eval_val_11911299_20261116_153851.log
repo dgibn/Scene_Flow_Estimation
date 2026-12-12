@@ -1,0 +1,31 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-11-16T15:38:51-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? eval_flow.py ?? results/ ?? run_eval.sh ?? run_tto.sh 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --max-pairs 4 --out results/_verify_val.json
+=====================================
+[2/4]   21.6s | zero: EPE 0.00519 acc5r 0.000 ang_mv nan | nsfp: EPE 0.00182 acc5r 0.027 ang_mv 0.283 | joint: EPE 0.00176 acc5r 0.021 ang_mv 0.278
+[4/4]   32.8s | zero: EPE 0.00417 acc5r 0.000 ang_mv nan | nsfp: EPE 0.00129 acc5r 0.029 ang_mv 0.251 | joint: EPE 0.00129 acc5r 0.025 ang_mv 0.265
+
+=== val  (4 pairs, 2048 pts, gap 5, 33s) ===
+arm                EPE (m)    Acc5  Acc5rel   Acc10  Acc10rel   theta  th_mov  outlier   degen
+----------------------------------------------------------------------------------------------
+zero               0.00417   1.000    0.000   1.000     0.000   1.571     n/a    1.000   1.000
+nsfp               0.00129   1.000    0.029   1.000     0.150   0.297   0.251    0.850   0.000
+joint              0.00129   1.000    0.025   1.000     0.124   0.314   0.265    0.876   0.000
+
+  points: 8,192   moving (>0.001 m): 83.6% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  NOTE: Acc5/Acc10 are saturated for zero, nsfp, joint (see the module docstring)
+        -- Acc5rel/Acc10rel are the informative columns.
+
+  no stiffness ground truth on this split -- use --synthetic-root for the stiffness RMSE.
+
+wrote results/_verify_val.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_val_11911299_20261116_153851.log

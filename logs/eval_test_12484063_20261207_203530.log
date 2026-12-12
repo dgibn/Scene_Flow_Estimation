@@ -1,0 +1,35 @@
+=== scene-flow evaluation (test) ===
+date      : 2026-12-07T20:35:30-05:00
+host      : d3169
+slurm job : 12484063
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 08b306c
+dirty     :  M eval_flow.py  M joint_nsfp.py ?? CLAUDE.md ?? baselines/ ?? notes/ ?? results/_smoke_formula.json ?? results/nsfp_baseline/ 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split test --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --arms zero,nsfp,joint --max-pairs 512 --out results/nsfp_baseline/test_A_joint_formula.json
+=====================================
+/projects/vig/divs/Scene_Flow_Estimation/env/lib/python3.11/site-packages/torch/cuda/__init__.py:182: UserWarning: CUDA initialization: CUDA driver initialization failed, you might not have a CUDA gpu. (Triggered internally at /pytorch/c10/cuda/CUDAFunctions.cpp:109.)
+  return torch._C._cuda_getDeviceCount() > 0
+/projects/vig/divs/Scene_Flow_Estimation/env/lib/python3.11/site-packages/torch/utils/data/dataloader.py:666: UserWarning: 'pin_memory' argument is set as true but no accelerator is found, then device pinned memory won't be used.
+  warnings.warn(warn_msg)
+                                          this-pair EPE (m)                 running EPE (m)            running joint  
+    #  pair                               zero     nsfp    joint |     zero     nsfp    joint   d(j-n)   acc5r   th_mv
+    1  020-cutting-mat-cloth/episode_  0.00340  0.00514  0.00473 |  0.00340  0.00514  0.00473 -0.00041   0.000   1.108
+    2  103-ice-pack-cloth/episode_0/f  0.00611  0.00078  0.00074 |  0.00476  0.00296  0.00274 -0.00022   0.060   0.583
+    3  055-lettuce-cloth/episode_8/f0  0.00222  0.00225  0.00184 |  0.00391  0.00272  0.00244 -0.00029   0.040   0.622
+    4  173-poster-paper-cloth/episode  0.00630  0.00229  0.00225 |  0.00451  0.00262  0.00239 -0.00022   0.030   0.537
+    5  035-wipe-cloth/episode_3/f0090  0.00472  0.00221  0.00197 |  0.00455  0.00253  0.00231 -0.00023   0.038   0.526
+    6  007-feather/episode_8/f0060     0.00113  0.00061  0.00049 |  0.00398  0.00221  0.00200 -0.00021   0.032   0.522
+    7  091-net-cloth/episode_0/f0177   0.00252  0.00211  0.00467 |  0.00377  0.00220  0.00238 +0.00019   0.028   0.582
+    8  160-hose/episode_0/f0166        0.00266  0.00065  0.00047 |  0.00363  0.00200  0.00214 +0.00014   0.027   0.537
+    9  030-foam-flat-cloth/episode_9/  0.00373  0.00208  0.00207 |  0.00364  0.00201  0.00214 +0.00012   0.024   0.527
+   10  092-squirrel/episode_5/f0143    0.00661  0.00050  0.00060 |  0.00394  0.00186  0.00198 +0.00012   0.037   0.463
+   11  035-wipe-cloth/episode_7/f0251  0.00145  0.00102  0.00084 |  0.00371  0.00179  0.00188 +0.00009   0.034   0.463
+   12  035-wipe-cloth/episode_7/f0207  0.00450  0.00109  0.00133 |  0.00378  0.00173  0.00183 +0.00010   0.035   0.443
+   13  114-finger-wrap-cloth/episode_  0.00153  0.00123  0.00147 |  0.00361  0.00169  0.00180 +0.00011   0.033   0.483
+   14  091-net-cloth/episode_3/f0119   0.00647  0.00472  0.00423 |  0.00381  0.00191  0.00198 +0.00007   0.030   0.484
+   15  173-poster-paper-cloth/episode  0.00245  0.00181  0.00168 |  0.00372  0.00190  0.00196 +0.00006   0.028   0.504
+   16  026-sock-cloth/episode_2/f0142  0.00197  0.00059  0.00038 |  0.00361  0.00182  0.00186 +0.00004   0.029   0.484
+   17  043-dog/episode_9/f0126         0.00428  0.00423  0.00358 |  0.00365  0.00196  0.00196 +0.00000   0.027   0.500
+   18  103-ice-pack-cloth/episode_4/f  0.00423  0.00128  0.00126 |  0.00368  0.00192  0.00192 -0.00000   0.031   0.488

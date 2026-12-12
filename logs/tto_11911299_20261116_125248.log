@@ -1,0 +1,18 @@
+=== scene-flow test-time optimization ===
+date      : 2026-11-16T12:52:48-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? run_tto.sh 
+data root : <synthetic, unused>
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python joint_nsfp.py --synthetic --batch-size 1 --num-points 256 --iters 230 --early-patience 10000
+==========================================
+device=cuda  scale=1.0  NSFP 4.1s  joint 1.4s
+  zero flow      EPE (m): 0.00769   angle error (rad): 1.571
+  NSFP           EPE (m): 0.00385   angle error (rad): 0.465
+  NSFP+stiffness EPE (m): 0.00516   angle error (rad): 0.651
+  item 0: stopped at 230 (best 229), NSFP loss 6.195e-05, mean ARAP 2.391e-08, mean k 13.59
+  mean k  rigid half: 13.72   bending half: 13.42   (expect rigid > bending)
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/tto_11911299_20261116_125248.log

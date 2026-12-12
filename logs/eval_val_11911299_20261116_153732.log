@@ -1,0 +1,28 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-11-16T15:37:32-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? eval_flow.py ?? run_eval.sh ?? run_tto.sh 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --max-pairs 4 --out results/_verify_val.json
+=====================================
+[2/4]   23.0s | zero: EPE 0.00519 acc5r 0.000 ang_mv 0.000 | nsfp: EPE 0.00171 acc5r 0.033 ang_mv 0.265 | joint: EPE 0.00195 acc5r 0.017 ang_mv 0.298
+[4/4]   33.6s | zero: EPE 0.00417 acc5r 0.000 ang_mv 0.000 | nsfp: EPE 0.00121 acc5r 0.037 ang_mv 0.234 | joint: EPE 0.00137 acc5r 0.022 ang_mv 0.276
+
+=== val  (4 pairs, 2048 pts, gap 5, 34s) ===
+arm                EPE (m)    Acc5  Acc5rel   Acc10  Acc10rel   theta  th_mov  outlier
+--------------------------------------------------------------------------------------
+zero               0.00417   1.000    0.000   1.000     0.000   1.571   0.000    1.000
+nsfp               0.00121   1.000    0.037   1.000     0.165   0.283   0.234    0.835
+joint              0.00137   1.000    0.022   1.000     0.125   0.322   0.276    0.875
+
+  points: 8,192   moving (>0.001 m): 83.6%   degenerate (zero gt or pred): 8,192
+  NOTE: Acc5/Acc10 are saturated (see the module docstring) -- Acc5rel/Acc10rel are the informative columns.
+
+  no stiffness ground truth on this split -- use --synthetic-root for the stiffness RMSE.
+
+wrote results/_verify_val.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_val_11911299_20261116_153732.log

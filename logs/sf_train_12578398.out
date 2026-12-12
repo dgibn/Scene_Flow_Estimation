@@ -1,0 +1,53 @@
+host d3165  job 12578398  repo 43c2a89 dirty: 7 files
+W1210 17:25:06.361000 1284695 site-packages/torch/distributed/run.py:774] 
+W1210 17:25:06.361000 1284695 site-packages/torch/distributed/run.py:774] *****************************************
+W1210 17:25:06.361000 1284695 site-packages/torch/distributed/run.py:774] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1210 17:25:06.361000 1284695 site-packages/torch/distributed/run.py:774] *****************************************
+device=cuda:0 x 2  params=12.77M  ptv3=True
+train pairs 175,133 from 1298 episodes | val pairs 3,139
+5,494 steps per epoch, batch 16 pairs/GPU x 2 GPU = 32 pairs/step
+[rank0]:[W1210 17:26:56.954794990 reducer.cpp:1457] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+[rank1]:[W1210 17:26:56.957439848 reducer.cpp:1457] Warning: find_unused_parameters=True was specified in DDP constructor, but did not find any unused parameters in the forward pass. This flag results in an extra traversal of the autograd graph every iteration,  which can adversely affect performance. If your model indeed never has any unused parameters in the forward pass, consider turning this flag off. Note that this warning may be a false positive if your model has flow control causing later iterations to have unused parameters. (function operator())
+/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py:536: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:835.)
+  logs = dict(loss=total.item(), flow=l_flow.item(), arap=float(l_arap), episode=float(l_epi),
+/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py:536: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:835.)
+  logs = dict(loss=total.item(), flow=l_flow.item(), arap=float(l_arap), episode=float(l_epi),
+epoch 1/10  train (mean of 5494 steps): loss 0.4314  flow 0.0685  arap 5.2387  episode 0.0105  family 1.9983  EPE 0.004904 m
+   time 33.0 min (0.36 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+/projects/vig/divs/Scene_Flow_Estimation/env/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py:4807: UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+  warnings.warn(  # warn only once
+   val: EPE 0.003944 m | moving (70.5%): EPE 0.005379 m  acc5% 0.0000  acc10% 0.0000
+   saved best (val EPE 0.003944 m)
+/projects/vig/divs/Scene_Flow_Estimation/env/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py:4807: UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+  warnings.warn(  # warn only once
+epoch 2/10  train (mean of 5494 steps): loss 4.9807  flow 0.0705  arap 96.1225  episode 0.0152  family 2.0517  EPE 0.004721 m
+   time 34.4 min (0.38 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.004041 m | moving (70.5%): EPE 0.005416 m  acc5% 0.0000  acc10% 0.0000
+epoch 3/10  train (mean of 5494 steps): loss 2.2153  flow 0.0718  arap 40.8287  episode 0.0149  family 2.0120  EPE 0.004914 m
+   time 34.4 min (0.38 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.003989 m | moving (70.5%): EPE 0.005425 m  acc5% 0.0000  acc10% 0.0000
+epoch 4/10  train (mean of 5494 steps): loss 0.3658  flow 0.0751  arap 3.7660  episode 0.0117  family 2.0249  EPE 0.005274 m
+   time 34.3 min (0.37 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.004216 m | moving (70.5%): EPE 0.005561 m  acc5% 0.0000  acc10% 0.0000
+epoch 5/10  train (mean of 5494 steps): loss 7.7888  flow 0.0725  arap 152.0474  episode 0.0088  family 2.2604  EPE 0.005051 m
+   time 34.1 min (0.37 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.003959 m | moving (70.5%): EPE 0.005384 m  acc5% 0.0000  acc10% 0.0000
+epoch 6/10  train (mean of 5494 steps): loss 2.6526  flow 0.0710  arap 49.2460  episode 0.0050  family 2.3748  EPE 0.004803 m
+   time 34.3 min (0.37 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.003976 m | moving (70.5%): EPE 0.005414 m  acc5% 0.0000  acc10% 0.0000
+epoch 7/10  train (mean of 5494 steps): loss 0.2772  flow 0.0710  arap 1.8421  episode 0.0074  family 2.2677  EPE 0.004800 m
+   time 34.4 min (0.38 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.003939 m | moving (70.5%): EPE 0.005389 m  acc5% 0.0000  acc10% 0.0000
+   saved best (val EPE 0.003939 m)
+epoch 8/10  train (mean of 5494 steps): loss 0.1010  flow 0.0702  arap -1.3108  episode 0.0127  family 1.9009  EPE 0.004680 m
+   time 34.6 min (0.38 s/step)  peak GPU memory 4.3 GiB (GPU 0)
+   val: EPE 0.003935 m | moving (70.5%): EPE 0.005382 m  acc5% 0.0000  acc10% 0.0000
+   saved best (val EPE 0.003935 m)
+epoch 9/10  train (mean of 5494 steps): loss 0.0985  flow 0.0702  arap -1.3137  episode 0.0131  family 1.8528  EPE 0.004679 m
+   time 34.7 min (0.38 s/step)  peak GPU memory 4.4 GiB (GPU 0)
+   val: EPE 0.003939 m | moving (70.5%): EPE 0.005392 m  acc5% 0.0000  acc10% 0.0000
+epoch 10/10  train (mean of 5494 steps): loss 0.0975  flow 0.0702  arap -1.3139  episode 0.0132  family 1.8341  EPE 0.004681 m
+   time 34.2 min (0.37 s/step)  peak GPU memory 4.4 GiB (GPU 0)
+   val: EPE 0.003938 m | moving (70.5%): EPE 0.005390 m  acc5% 0.0000  acc10% 0.0000

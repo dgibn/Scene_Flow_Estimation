@@ -1,0 +1,12 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-11-16T15:37:07-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? eval_flow.py ?? run_eval.sh ?? run_tto.sh 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32
+=====================================
+--dry-run: stopping before execution.

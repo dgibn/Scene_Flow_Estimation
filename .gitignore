@@ -9,8 +9,6 @@ __pycache__/
 .ipynb_checkpoints/
 
 # local data roots / outputs
-*.log
-logs/
 
 # trained weights (train.py / bash_scripts/train.sh)
 ckpt/

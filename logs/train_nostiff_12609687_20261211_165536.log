@@ -1,0 +1,32 @@
+host d3165  job 12609687  repo 43c2a89 dirty: 7 files
+W1211 16:55:40.776000 3815574 site-packages/torch/distributed/run.py:774] 
+W1211 16:55:40.776000 3815574 site-packages/torch/distributed/run.py:774] *****************************************
+W1211 16:55:40.776000 3815574 site-packages/torch/distributed/run.py:774] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1211 16:55:40.776000 3815574 site-packages/torch/distributed/run.py:774] *****************************************
+device=cuda:0 x 2  params=12.77M  ptv3=True
+train pairs 175,133 from 1298 episodes | val pairs 3,139
+5,494 steps per epoch, batch 16 pairs/GPU x 2 GPU = 32 pairs/step
+epoch 1/5  train (mean of 5494 steps): loss 0.0309  flow 0.0309  arap 0.0000  episode 0.0000  family 0.0000  EPE 0.004079 m
+   time 17.2 min (0.19 s/step)  peak GPU memory 2.8 GiB (GPU 0)
+/projects/vig/divs/Scene_Flow_Estimation/env/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py:4807: UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+  warnings.warn(  # warn only once
+   val: EPE 0.006665 m | moving (70.5%): EPE 0.007197 m  acc5% 0.0003  acc10% 0.0020
+   saved best (val EPE 0.006665 m)
+/projects/vig/divs/Scene_Flow_Estimation/env/lib/python3.11/site-packages/torch/distributed/distributed_c10d.py:4807: UserWarning: No device id is provided via `init_process_group` or `barrier `. Using the current device set by the user. 
+  warnings.warn(  # warn only once
+epoch 2/5  train (mean of 5494 steps): loss 0.0241  flow 0.0241  arap 0.0000  episode 0.0000  family 0.0000  EPE 0.003291 m
+   time 17.0 min (0.19 s/step)  peak GPU memory 2.8 GiB (GPU 0)
+   val: EPE 0.004380 m | moving (70.5%): EPE 0.004852 m  acc5% 0.0008  acc10% 0.0057
+   saved best (val EPE 0.004380 m)
+epoch 3/5  train (mean of 5494 steps): loss 0.0216  flow 0.0216  arap 0.0000  episode 0.0000  family 0.0000  EPE 0.003015 m
+   time 17.0 min (0.19 s/step)  peak GPU memory 2.8 GiB (GPU 0)
+   val: EPE 0.002645 m | moving (70.5%): EPE 0.003305 m  acc5% 0.0011  acc10% 0.0079
+   saved best (val EPE 0.002645 m)
+epoch 4/5  train (mean of 5494 steps): loss 0.0204  flow 0.0204  arap 0.0000  episode 0.0000  family 0.0000  EPE 0.002866 m
+   time 17.1 min (0.19 s/step)  peak GPU memory 2.8 GiB (GPU 0)
+   val: EPE 0.002490 m | moving (70.5%): EPE 0.003173 m  acc5% 0.0013  acc10% 0.0094
+   saved best (val EPE 0.002490 m)
+epoch 5/5  train (mean of 5494 steps): loss 0.0197  flow 0.0197  arap 0.0000  episode 0.0000  family 0.0000  EPE 0.002785 m
+   time 17.0 min (0.19 s/step)  peak GPU memory 2.8 GiB (GPU 0)
+   val: EPE 0.002483 m | moving (70.5%): EPE 0.003155 m  acc5% 0.0014  acc10% 0.0099
+   saved best (val EPE 0.002483 m)

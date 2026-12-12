@@ -1,0 +1,47 @@
+=== scene-flow evaluation (test) ===
+date      : 2026-12-11T19:52:17-05:00
+host      : d3168
+slurm job : 12613080
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 43c2a89
+dirty     :  M .gitignore  M CLAUDE.md  M README.md  M eval_flow.py  M model/stiffflow_split.py  M train.py ?? bash_scripts/train.sh 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split test --batch-size 2 --num-points 2048 --frame-gap 5 --max-pairs 32 --arms zero,trained --trained-ckpt ckpt/nostiff --max-pairs 512 --out results/eval_nostiff_test.json
+=====================================
+trained model config from ckpt/nostiff_cfg.json (--trained-grid-size/-num-iters/-no-ptv3 ignored)
+Traceback (most recent call last):
+  File "/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py", line 255, in _import_ptv3
+    from pointcept.models.point_transformer_v3 import PointTransformerV3
+ModuleNotFoundError: No module named 'pointcept'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/projects/vig/divs/Scene_Flow_Estimation/eval_flow.py", line 996, in <module>
+    main()
+  File "/projects/vig/divs/Scene_Flow_Estimation/eval_flow.py", line 990, in main
+    out = evaluate(args)
+          ^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/eval_flow.py", line 663, in evaluate
+    trained = load_trained(args, dev) if "trained" in arms else None
+              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/eval_flow.py", line 822, in load_trained
+    model = JointModel(cfg).to(dev)
+            ^^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py", line 447, in __init__
+    self.motion = MotionModel(cfg)
+                  ^^^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py", line 359, in __init__
+    self.trunk = make_trunk(cfg, 3 if cfg.motion_encoder == "separate" else 4, cfg.motion_size)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py", line 322, in make_trunk
+    return PTv3Trunk(in_ch, cfg.grid_size, size, cfg.enable_flash, cfg.ptv3_in_pad)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py", line 288, in __init__
+    PointTransformerV3 = _import_ptv3()
+                         ^^^^^^^^^^^^^^
+  File "/projects/vig/divs/Scene_Flow_Estimation/model/stiffflow_split.py", line 258, in _import_ptv3
+    raise ImportError(
+ImportError: Could not import Pointcept's PTv3 (No module named 'pointcept'). Set POINTCEPT_DIR to your Pointcept clone, or use --no_ptv3 for the fallback backbone.
+exit 1   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_test_12613080_20261211_195217.log

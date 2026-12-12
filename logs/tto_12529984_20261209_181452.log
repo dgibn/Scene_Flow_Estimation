@@ -1,0 +1,12 @@
+=== scene-flow test-time optimization ===
+date      : 2026-12-09T18:14:52-05:00
+host      : d3165
+slurm job : 12529984
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : eaf4d3d
+dirty     : M  CLAUDE.md MM README.md M  SYNTHETIC.md RM run_eval.sh -> bash_scripts/run_eval.sh RM run_tto.sh -> bash_scripts/run_tto.sh A  data/__init__.py R  dataloader.py -> data/dataloader.py R  download_deform360.py -> data/download_deform360.py R  splits/deform360_classes.json -> data/splits/deform360_classes.json R  splits/deform360_index.json -> data/splits/deform360_index.json R  splits/test.json -> data/splits/test.json R  splits/train.json -> data/splits/train.json R  splits/val.json -> data/splits/val.json R  synthetic_loader.py -> data/synthetic_loader.py M  eval_flow.py M  joint_nsfp.py  M results/nsfp_baseline/README.md M  test_synthetic.py M  train.py 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A5000, 24564 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python joint_nsfp.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000
+==========================================
+--dry-run: stopping before execution.

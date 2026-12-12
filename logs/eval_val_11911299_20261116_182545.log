@@ -1,0 +1,64 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-11-16T18:25:45-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M joint_nsfp.py  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? eval_flow.py ?? run_eval.sh ?? run_tto.sh 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32
+=====================================
+                                          this-pair EPE (m)                 running EPE (m)            running joint  
+    #  pair                               zero     nsfp    joint |     zero     nsfp    joint   d(j-n)   acc5r   th_mv
+    1  046-sponge/episode_6/f0225      0.00213  0.00038  0.00043 |  0.00213  0.00038  0.00043 +0.00005   0.015   0.172
+    2  090-sloth/episode_7/f0373       0.00825  0.00281  0.00299 |  0.00519  0.00160  0.00171 +0.00011   0.015   0.269
+    3  046-sponge/episode_7/f0247      0.00107  0.00041  0.00070 |  0.00381  0.00120  0.00137 +0.00017   0.011   0.306
+    4  117-bubble-wrap-cloth/episode_  0.00526  0.00113  0.00093 |  0.00417  0.00118  0.00126 +0.00008   0.022   0.260
+    5  062-banana/episode_1/f0186      0.00508  0.00055  0.00080 |  0.00436  0.00106  0.00117 +0.00011   0.052   0.237
+    6  118-envelope-cloth/episode_8/f  0.01127  0.00300  0.00307 |  0.00551  0.00138  0.00149 +0.00010   0.045   0.223
+    7  129-pack-coaster-cloth/episode  0.00189  0.00029  0.00066 |  0.00499  0.00122  0.00137 +0.00014   0.039   0.233
+    8  010-orange-cloth/episode_4/f01  0.00251  0.00327  0.00258 |  0.00468  0.00148  0.00152 +0.00004   0.034   0.252
+    9  010-orange-cloth/episode_3/f02  0.00097  0.00165  0.00325 |  0.00427  0.00150  0.00171 +0.00021   0.030   0.264
+   10  005-thread/episode_1/f0128      0.00531  0.00037  0.00052 |  0.00437  0.00139  0.00159 +0.00021   0.055   0.249
+   11  118-envelope-cloth/episode_3/f  0.00287  0.00077  0.00068 |  0.00424  0.00133  0.00151 +0.00018   0.052   0.242
+   12  046-sponge/episode_3/f0269      0.00047  0.00038  0.00040 |  0.00392  0.00125  0.00142 +0.00017   0.048   0.244
+   13  118-envelope-cloth/episode_9/f  0.00165  0.00060  0.00049 |  0.00375  0.00120  0.00135 +0.00015   0.045   0.244
+   14  090-sloth/episode_7/f0268       0.00189  0.00308  0.00293 |  0.00361  0.00133  0.00146 +0.00013   0.042   0.285
+   15  062-banana/episode_9/f0144      0.00334  0.00108  0.00096 |  0.00360  0.00132  0.00143 +0.00011   0.043   0.284
+   16  063-flower/episode_9/f0171      0.00452  0.00105  0.00119 |  0.00365  0.00130  0.00141 +0.00011   0.044   0.279
+   17  117-bubble-wrap-cloth/episode_  0.00609  0.00198  0.00168 |  0.00380  0.00134  0.00143 +0.00009   0.044   0.277
+   18  063-flower/episode_7/f0119      0.00345  0.00081  0.00097 |  0.00378  0.00131  0.00140 +0.00009   0.043   0.275
+   19  005-thread/episode_7/f0173      0.00835  0.00044  0.00036 |  0.00402  0.00127  0.00135 +0.00008   0.081   0.258
+   20  005-thread/episode_2/f0182      0.00129  0.00027  0.00035 |  0.00388  0.00122  0.00130 +0.00008   0.080   0.256
+   21  063-flower/episode_1/f0070      0.00086  0.00057  0.00033 |  0.00374  0.00119  0.00125 +0.00007   0.076   0.255
+   22  129-pack-coaster-cloth/episode  0.00250  0.00039  0.00051 |  0.00368  0.00115  0.00122 +0.00007   0.074   0.250
+   23  129-pack-coaster-cloth/episode  0.00672  0.00093  0.00093 |  0.00381  0.00114  0.00121 +0.00007   0.075   0.241
+   24  062-banana/episode_7/f0109      0.00766  0.00049  0.00072 |  0.00397  0.00111  0.00119 +0.00007   0.082   0.231
+   25  090-sloth/episode_7/f0253       0.01035  0.00248  0.00235 |  0.00423  0.00117  0.00123 +0.00006   0.079   0.231
+   26  010-orange-cloth/episode_9/f02  0.00270  0.00236  0.00292 |  0.00417  0.00121  0.00130 +0.00008   0.076   0.246
+   27  090-sloth/episode_6/f0195       0.00480  0.00385  0.00342 |  0.00419  0.00131  0.00138 +0.00006   0.074   0.276
+   28  090-sloth/episode_1/f0236       0.00285  0.00324  0.00255 |  0.00415  0.00138  0.00142 +0.00004   0.071   0.296
+   29  129-pack-coaster-cloth/episode  0.00117  0.00038  0.00090 |  0.00404  0.00135  0.00140 +0.00005   0.069   0.297
+   30  062-banana/episode_1/f0209      0.00305  0.00155  0.00050 |  0.00401  0.00135  0.00137 +0.00002   0.070   0.295
+   31  062-banana/episode_4/f0201      0.00235  0.00054  0.00077 |  0.00396  0.00133  0.00135 +0.00002   0.072   0.295
+   32  046-sponge/episode_8/f0263      0.00063  0.00035  0.00047 |  0.00385  0.00130  0.00132 +0.00003   0.070   0.297
+
+=== val  (32 pairs, 2048 pts, gap 5, 188s) ===
+arm                EPE (m)   Acc1mm   Acc2mm   theta  th_mov  Acc5rel  Acc10rel   Acc5  Acc10  degen
+----------------------------------------------------------------------------------------------------
+zero               0.00385    0.290    0.447   1.571     n/a    0.000     0.000  0.998  1.000  1.000
+nsfp               0.00130    0.617    0.799   0.474   0.292    0.086     0.203  1.000  1.000  0.000
+joint              0.00132    0.622    0.796   0.487   0.297    0.070     0.157  1.000  1.000  0.000
+
+  points: 65,536   moving (>0.001 m): 71.0% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  Acc1mm/Acc2mm = fraction of points with EPE under 1 mm / 2 mm (absolute only).
+  NOTE: the NSFP-standard Acc5/Acc10 (0.05/0.1 m) are saturated for nsfp, joint;
+        they are kept only so the numbers stay comparable with the NSFP paper.
+
+  no stiffness ground truth on this split -- use --synthetic-root for the stiffness RMSE.
+
+wrote results/eval_val.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_val_11911299_20261116_182545.log

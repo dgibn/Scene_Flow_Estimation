@@ -1,0 +1,72 @@
+trained model config from /projects/vig/divs/Scene_Flow_Estimation/ckpt/run_cfg.json (--trained-grid-size/-num-iters/-no-ptv3 ignored)
+trained model config from /projects/vig/divs/Scene_Flow_Estimation/ckpt/nostiff_cfg.json (--trained-grid-size/-num-iters/-no-ptv3 ignored)
+{
+  "sf_train (ckpt/run)": {
+    "flow_level_k1": {
+      "flow_loss": 0.0055165598168969154,
+      "current_r/median": 10307.6630859375,
+      "log_r": 1286.344970703125,
+      "raw_r": 1.0989414711559675e-08,
+      "sqrt_r": 0.0006984930951148272,
+      "median_raw_r": 1.0651602213099243e-12,
+      "k_median": 1.0,
+      "k_max": 1.0,
+      "flow_mm_median": 0.08625879138708115
+    },
+    "flow_level_model_k": {
+      "flow_loss": 0.0055165598168969154,
+      "current_r/median": 106297.2890625,
+      "log_r": 12568.44140625,
+      "raw_r": 1.1333496274801291e-07,
+      "sqrt_r": 0.00694663543254137,
+      "median_raw_r": 1.0653577629457511e-12,
+      "k_median": 9.748685836791992,
+      "k_max": 15.827788352966309,
+      "flow_mm_median": 0.08625879138708115
+    },
+    "param_level": {
+      "flow_loss_all_params": 0.6194375157356262,
+      "arap_all_params": 4891.55224609375,
+      "flow_loss_motion_net": 0.6194375157356262,
+      "arap_motion_net": 4891.55224609375
+    }
+  },
+  "nostiff (ckpt/nostiff)": {
+    "flow_level_k1": {
+      "flow_loss": 0.005523265339434147,
+      "current_r/median": 0.3144523799419403,
+      "log_r": 0.13227199018001556,
+      "raw_r": 0.06565999239683151,
+      "sqrt_r": 0.03856806084513664,
+      "median_raw_r": 0.21366140246391296,
+      "k_median": 1.0,
+      "k_max": 1.0,
+      "flow_mm_median": 1.6454232931137085
+    }
+  }
+}
+
+sf_train (ckpt/run)  [flow_level_k1]  median flow 0.09 mm, median raw r 1.07e-12, k median 1 max 1
+   flow_loss          |grad| 5.517e-03   ratio to flow loss 1
+   current_r/median   |grad| 1.031e+04   ratio to flow loss 1.87e+06
+   log_r              |grad| 1.286e+03   ratio to flow loss 2.33e+05
+   raw_r              |grad| 1.099e-08   ratio to flow loss 1.99e-06
+   sqrt_r             |grad| 6.985e-04   ratio to flow loss 0.127
+
+sf_train (ckpt/run)  [flow_level_model_k]  median flow 0.09 mm, median raw r 1.07e-12, k median 9.75 max 15.8
+   flow_loss          |grad| 5.517e-03   ratio to flow loss 1
+   current_r/median   |grad| 1.063e+05   ratio to flow loss 1.93e+07
+   log_r              |grad| 1.257e+04   ratio to flow loss 2.28e+06
+   raw_r              |grad| 1.133e-07   ratio to flow loss 2.05e-05
+   sqrt_r             |grad| 6.947e-03   ratio to flow loss 1.26
+
+sf_train (ckpt/run)  [parameter level, train mode]
+   all params:   flow loss 6.194e-01  ARAP 4.892e+03  ratio 7.9e+03
+   motion net:   flow loss 6.194e-01  ARAP 4.892e+03  ratio 7.9e+03
+
+nostiff (ckpt/nostiff)  [flow_level_k1]  median flow 1.65 mm, median raw r 2.14e-01, k median 1 max 1
+   flow_loss          |grad| 5.523e-03   ratio to flow loss 1
+   current_r/median   |grad| 3.145e-01   ratio to flow loss 56.9
+   log_r              |grad| 1.323e-01   ratio to flow loss 23.9
+   raw_r              |grad| 6.566e-02   ratio to flow loss 11.9
+   sqrt_r             |grad| 3.857e-02   ratio to flow loss 6.98

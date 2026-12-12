@@ -1,0 +1,50 @@
+=== scene-flow evaluation (val) ===
+date      : 2026-12-07T20:33:59-05:00
+host      : d3169
+slurm job : 12484022
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 08b306c
+dirty     :  M eval_flow.py  M joint_nsfp.py ?? CLAUDE.md ?? baselines/ ?? notes/ ?? results/nsfp_baseline/ 
+data root : /scratch/gupta.divyam/deform360_processed/processed
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --split val --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --arms zero,nsfp,joint --max-pairs 4 --out results/_smoke_formula.json
+=====================================
+                                          this-pair EPE (m)                 running EPE (m)            running joint  
+    #  pair                               zero     nsfp    joint |     zero     nsfp    joint   d(j-n)   acc5r   th_mv
+    1  046-sponge/episode_6/f0225      0.00213  0.00040  0.00043 |  0.00213  0.00040  0.00043 +0.00003   0.016   0.170
+    2  090-sloth/episode_7/f0373       0.00825  0.00338  0.00285 |  0.00519  0.00189  0.00164 -0.00025   0.014   0.261
+    3  046-sponge/episode_7/f0247      0.00107  0.00042  0.00069 |  0.00381  0.00140  0.00132 -0.00008   0.010   0.299
+    4  117-bubble-wrap-cloth/episode_  0.00526  0.00136  0.00092 |  0.00417  0.00139  0.00122 -0.00017   0.023   0.254
+
+=== val  (4 pairs, 2048 pts, gap 5, 42s) ===
+arm                EPE (m)   Acc1mm   Acc2mm   theta  th_mov  Acc5rel  Acc10rel   Acc5  Acc10  degen
+----------------------------------------------------------------------------------------------------
+zero               0.00417    0.164    0.306   1.571     n/a    0.000     0.000  1.000  1.000  1.000
+nsfp               0.00139    0.590    0.772   0.308   0.264    0.030     0.152  1.000  1.000  0.000
+joint              0.00122    0.624    0.801   0.304   0.254    0.023     0.114  1.000  1.000  0.000
+
+  points: 8,192   moving (>0.001 m): 83.6% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  Acc1mm/Acc2mm = fraction of points with EPE under 1 mm / 2 mm (absolute only).
+  NOTE: the NSFP-standard Acc5/Acc10 (0.05/0.1 m) are saturated for zero, nsfp, joint;
+        they are kept only so the numbers stay comparable with the NSFP paper.
+
+  no stiffness ground truth on this split -- use --synthetic-root for the stiffness RMSE.
+
+--- stiffness from the formula k = mu/E_arap, mu = 0.01  (4 pairs, moving points) ---
+  reference = the formula on the EXACT GT flow (best case for the formula)
+  estimate        spearman     ±se  rmse_log   slope  class_rho
+  joint              0.183   0.058     1.328 258.950     -0.500
+  nsfp_formula       0.421   0.132     1.873   0.227     -1.000
+  spearman/rmse_log/slope: per pair, then averaged. rmse_log in ln-units after one offset.
+  class_rho: rank agreement of per-class median k with the GT-flow formula.
+
+  per-class median log10 k (sorted stiff -> soft by GT-flow formula)
+  class                          n      gt   joint  nsfp_f
+  090-sloth                      1    0.42   -0.50   -0.64
+  117-bubble-wrap-cloth          1    0.41    1.74    0.04
+  046-sponge                     2    0.04    1.74    0.60
+
+wrote results/_smoke_formula.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_val_12484022_20261207_203359.log

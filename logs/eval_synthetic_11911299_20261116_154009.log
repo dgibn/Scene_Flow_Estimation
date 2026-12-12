@@ -1,0 +1,40 @@
+=== scene-flow evaluation (synthetic) ===
+date      : 2026-11-16T15:40:10-05:00
+host      : d3168
+slurm job : 11911299
+python    : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python
+repo HEAD : 8858898
+dirty     :  M nsfp/loss.py ?? .gitignore ?? CLAUDE.md ?? eval_flow.py ?? results/ ?? run_eval.sh ?? run_tto.sh 
+data root : /tmp/claude-102482/-projects-vig-divs/242d5f1f-759a-474b-94b8-49a398eb433c/scratchpad/synth_check
+gpu       : NVIDIA RTX A6000, 49140 MiB
+command   : /projects/vig/divs/Scene_Flow_Estimation/env/bin/python eval_flow.py --synthetic-root /tmp/claude-102482/-projects-vig-divs/242d5f1f-759a-474b-94b8-49a398eb433c/scratchpad/synth_check --batch-size 2 --num-points 2048 --frame-gap 5 --iters 1000 --max-pairs 32 --max-pairs 4 --num-points 512 --num-workers 0 --out results/_verify_synth.json
+=====================================
+[2/4]    9.2s | zero: EPE 0.00587 acc5r 0.076 ang_mv nan | nsfp: EPE 0.00024 acc5r 0.368 ang_mv 0.068 | joint: EPE 0.00025 acc5r 0.319 ang_mv 0.051 | stiff rmse_log 0.747
+[4/4]   13.1s | zero: EPE 0.00294 acc5r 0.068 ang_mv nan | nsfp: EPE 0.00013 acc5r 0.184 ang_mv 0.068 | joint: EPE 0.00013 acc5r 0.167 ang_mv 0.051 | stiff rmse_log 1.039
+
+=== synthetic:synth_check  (4 pairs, 512 pts, gap 5, 13s) ===
+arm                EPE (m)    Acc5  Acc5rel   Acc10  Acc10rel   theta  th_mov  outlier   degen
+----------------------------------------------------------------------------------------------
+zero               0.00294   1.000    0.068   1.000     0.068   1.571     n/a    0.932   1.000
+nsfp               0.00013   1.000    0.184   1.000     0.230   0.733   0.068    0.770   0.068
+joint              0.00013   1.000    0.167   1.000     0.268   0.562   0.051    0.732   0.068
+
+  points: 2,048   moving (>0.001 m): 29.8% of them
+  degen = fraction with zero gt OR zero predicted flow, where the angle is 0/0.
+          theta counts those as pi/2 (NSFP's convention); th_mov excludes them.
+  NOTE: Acc5/Acc10 are saturated for zero, nsfp, joint (see the module docstring)
+        -- Acc5rel/Acc10rel are the informative columns.
+
+--- stiffness vs planted Young's modulus (4 pairs, align=pair) ---
+  rmse_log            0.7065  (sd 0.425)
+  rmse_log_raw        6.0241  (sd 0.382)
+  rmse_log_affine     0.6074  (sd 0.449)
+  rmse_rel            0.4746  (sd 0.317)
+  slope              14.0060  (sd 21.458)
+  r2                  0.2899  (sd 0.409)
+  spearman            0.2836  (sd 0.306)
+  auc                 0.6507  (sd 0.247)
+  rmse_log is in log-Pa, after removing the one unidentifiable scale factor. It is the number to quote.
+
+wrote results/_verify_synth.json
+exit 0   log: /projects/vig/divs/Scene_Flow_Estimation/logs/eval_synthetic_11911299_20261116_154009.log
