@@ -84,8 +84,7 @@ This is real training across pairs; compare it against the NSFP baseline numbers
 `results/nsfp_baseline/` and against other trained scene flow methods.
 
     python train.py --out ckpt/run                          # full model
-    python train.py --no_stiffness --out ckpt/motion_only   # ablation: separate run
-    python train.py --no_ptv3 --epochs 1 --steps_per_epoch 20   # dry run, no Pointcept
+    python train.py --out ckpt/smoke --smoke                # tiny CPU check, no Pointcept
 
 Needs Pointcept for PTv3 (set `POINTCEPT_DIR`). `train.py` only trains: each epoch it
 scores val with `eval_flow.py`'s metric code and keeps the lowest-EPE checkpoint, and it

@@ -809,11 +809,16 @@ def load_trained(args, dev):
     cfg_path = f"{args.trained_ckpt}_cfg.json"
     if os.path.exists(cfg_path):               # written by train.py: the exact training config
         with open(cfg_path) as fh:
-            cfg = SplitCfg(**json.load(fh))
+            saved = json.load(fh)
+        # cfg.json files written before 2026-12-09 have no motion_encoder: those models encoded
+        # [pc1;pc2] in one pass. The weight shapes match either way, so this must not default.
+        saved.setdefault("motion_encoder", "concat")
+        cfg = SplitCfg(**saved)
         print(f"trained model config from {cfg_path} (--trained-grid-size/-num-iters/-no-ptv3 ignored)")
     else:
         cfg = SplitCfg(use_ptv3=not args.trained_no_ptv3, grid_size=args.trained_grid_size,
-                       num_iters=args.trained_num_iters)
+                       num_iters=args.trained_num_iters,
+                       motion_encoder="concat")    # no cfg.json = older than train.py's cfg dump
     model = JointModel(cfg).to(dev)
     load_models(model, args.trained_ckpt, dev)
     model.use_stiffness = not args.trained_no_stiffness and cfg.stiff_start_step < 10 ** 9

@@ -45,6 +45,14 @@ repo yet** — see §3 for what "the training scripts" actually are.
 >   `<ckpt>_cfg.json`). NSFP is a stored baseline: `results/nsfp_baseline/`, upstream clone
 >   in `baselines/Neural_Scene_Flow_Prior/` (upstream files at commit 0e4f403, unmodified, MIT, committed as plain files). PhysTwin's adapter +
 >   scorer are in `baselines/PhysTwin/` (tracked). No env needs `pytorch3d` any more.
+> * **Dec 9 (late): the motion encoder encodes pc1 and pc2 separately** with one shared PTv3
+>   (`SplitCfg.motion_encoder="separate"`, the default; train.py always uses it). It is one
+>   backbone call over a 2B batch, input xyz only; `soft_match` is the only cross-cloud step.
+>   The old single pass over [pc1;pc2] + 0/1 flag is `"concat"`, kept only for old checkpoints:
+>   `eval_flow.load_trained` treats a `_cfg.json` without the field as `"concat"`. That default
+>   matters, because the weight shapes are identical (3 or 4 channels, both padded to 8), so a
+>   wrong mode would load silently. Verified on CPU with the fallback backbone only; PTv3's
+>   per-batch independence is Pointcept's design, untested here (no Pointcept on this machine).
 > * `model/arap.py` keeps the ARAP helpers (`knn_graph`, `edge_norm`, `arap_energy`) that
 >   `eval_flow.py`'s stiffness-formula check uses.
 > * `go_nogo.py`, `test_synthetic.py`, `stiffness_sanity.py` are in `tests/`; `SYNTHETIC.md` is in `notes/`.
@@ -473,6 +481,19 @@ evidence of a local run. It should not be in git.
 ---
 
 ## 9. Environment
+
+> **2026-12-09: the repo env `env/` now runs PTv3.** Added (only additions, nothing upgraded):
+> `spconv-cu126 2.3.8`, `torch_scatter 2.1.2+pt28cu128`, `flash-attn 2.8.3` (prebuilt
+> cu12/torch2.8/cxx11abiTRUE wheel), `timm 1.0.32`, `torchvision 0.23.0+cu128`, `addict`, plus deps.
+> Pointcept is a source clone at **`/scratch/gupta.divyam/Pointcept`** (commit `77f87ab`), used via
+> `POINTCEPT_DIR` (`bash_scripts/train.sh` sets it). `/scratch` purges: re-clone if it vanishes.
+> **Trap:** a plain `pip install timm` pulls the newest torchvision, which wants a newer torch and
+> started installing CUDA 13 + triton 3.9 into `env/`. That was stopped and rolled back, but
+> `nvidia-nccl-cu13` / `nvidia-cusparselt-cu13` overwrite the cu12 `libnccl.so.2` /
+> `libcusparseLt.so.0` files, so uninstalling them also needs a force-reinstall of the cu12 pair
+> at the old versions. Always `pip install --dry-run` first in this env.
+> Verified on an a5000 (job 12548464): separate encoder, pc1 features unchanged when pc2 is
+> perturbed (2.1e-3, against a 1.4e-3 run-to-run floor; concat: 3.3); train step 0.29 s, 2.7 GiB.
 
 * Login node `explorer-02` has **no GPU** and kills heavy Python (exit 137). GPU
   work goes through `srun`, e.g.

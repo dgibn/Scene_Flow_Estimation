@@ -2,7 +2,7 @@
 Stiffness-aware scene flow: two separate models, trained together with one combined loss.
 Self-contained single file (no other project files needed).
 
-  MotionModel     (PTv3 over [pc1;pc2])  : soft-match init flow -> flow^(0);
+  MotionModel     (shared PTv3, pc1 and pc2 encoded separately) : soft-match init flow -> flow^(0);
                                            refine(flow, log k, z): FiLM + residual update
                                            + stiffness-gated neighbourhood smoothing.
   StiffnessModel  (PTv3 over pc1+flow)   : PTv3 feats (+) kNN strain features -> log k (per point), z (global)
@@ -38,6 +38,12 @@ class SplitCfg:
     enable_flash: bool = True
     ptv3_in_pad: int = 8             # zero-pad PTv3 input channels to a multiple of this (0 = off)
     motion_size: str = "small"
+    # "separate": pc1 and pc2 are encoded by the SAME PTv3 (shared weights) as independent clouds;
+    #             soft_match is the only place they meet. Input = xyz only.
+    # "concat":   (before 2026-12-09) one PTv3 pass over [pc1;pc2] with a 0/1 cloud flag. Its voxels
+    #             merged pc1 with pc2 points (20% of pc1 points at grid 0.02). Kept only so older
+    #             checkpoints still load: a cfg.json without this field means "concat".
+    motion_encoder: str = "separate"
     stiff_size: str = "tiny"
     knn: int = 16
     # stiffness
@@ -57,6 +63,12 @@ class SplitCfg:
     w_episode: float = 0.1
     w_family: float = 0.05
     w_chamfer: float = 0.0           # one-sided, optional
+    # how ARAP acts on the flow (2026-12-11):
+    #   "ratio": one term k*r/median(r) - log k (original). Its flow gradient is scaled by
+    #            1/median(r) and grows as the flow gets more rigid; it collapsed sf_train to ~0 flow.
+    #   "sqrt":  split. Stiffness side k*r/median(r) - log k with the flow detached (same k optimum);
+    #            flow side k(detached)*sqrt(r), whose flow gradient stays bounded.
+    arap_flow: str = "ratio"
     iter_gamma: float = 0.8          # deep-supervision decay (RAFT style)
 
 
@@ -346,7 +358,11 @@ class MotionModel(nn.Module):
         super().__init__()
         self.cfg = cfg
         D, Z = out_channels(cfg.motion_size), cfg.z_dim
-        self.trunk = make_trunk(cfg, 4, cfg.motion_size)          # xyz + source/target flag
+        if cfg.motion_encoder not in ("separate", "concat"):
+            raise ValueError(f"motion_encoder must be 'separate' or 'concat', got {cfg.motion_encoder!r}")
+        # separate: xyz only (a constant per-cloud flag would make the two encoders differ);
+        # concat: xyz + source/target flag
+        self.trunk = make_trunk(cfg, 3 if cfg.motion_encoder == "separate" else 4, cfg.motion_size)
         self.q, self.k = nn.Linear(D, D), nn.Linear(D, D)
         self.flow0 = mlp(D + 3 + 1, 128, 3)
         self.film = nn.Linear(1 + Z, 2 * D)
@@ -360,12 +376,24 @@ class MotionModel(nn.Module):
         """p1:(B,N,3), p2:(B,M,3), normalized. Runs the backbone once."""
         B, N, _ = p1.shape
         M = p2.shape[1]
-        both = torch.cat([p1, p2], dim=1)
-        flag = torch.cat([torch.zeros(B, N, 1), torch.ones(B, M, 1)], dim=1).to(p1)
-        feat = torch.cat([both, flag], dim=-1).reshape(-1, 4)
-        bidx = torch.arange(B, device=p1.device).repeat_interleave(N + M)
-        Fall = self.trunk(both.reshape(-1, 3), feat, bidx).reshape(B, N + M, -1)
-        F1, F2 = Fall[:, :N], Fall[:, N:]
+        dev = p1.device
+        if self.cfg.motion_encoder == "separate":
+            # One backbone call over a 2B batch: items 0..B-1 are the pc1s, B..2B-1 the pc2s.
+            # The batch index is part of the voxel key, the serialization code, the attention
+            # patches and the sparse-conv indices, so this is exactly two independent passes of
+            # the same network: no pc1 point is ever voxelised or attended together with a pc2 point.
+            coord = torch.cat([p1.reshape(-1, 3), p2.reshape(-1, 3)], dim=0)
+            bidx = torch.cat([torch.arange(B, device=dev).repeat_interleave(N),
+                              torch.arange(B, 2 * B, device=dev).repeat_interleave(M)])
+            Fall = self.trunk(coord, coord, bidx)
+            F1, F2 = Fall[:B * N].reshape(B, N, -1), Fall[B * N:].reshape(B, M, -1)
+        else:
+            both = torch.cat([p1, p2], dim=1)
+            flag = torch.cat([torch.zeros(B, N, 1), torch.ones(B, M, 1)], dim=1).to(p1)
+            feat = torch.cat([both, flag], dim=-1).reshape(-1, 4)
+            bidx = torch.arange(B, device=dev).repeat_interleave(N + M)
+            Fall = self.trunk(both.reshape(-1, 3), feat, bidx).reshape(B, N + M, -1)
+            F1, F2 = Fall[:, :N], Fall[:, N:]
         init, conf = soft_match(p1, p2, F1, F2, self.q, self.k, self.cfg.match_knn, self.cfg.match_sigma)
         flow = self.flow0(torch.cat([F1, init, conf], dim=-1))
         return dict(F=F1, flow=flow)
@@ -500,8 +528,15 @@ def joint_loss(out, flow_gt, episode, family, cfg: SplitCfg):
         # gradient) puts the optimum at log k = -log(r / median), i.e. 0 for a typical
         # point, positive for stiffer-than-typical, negative for softer. Stiffness is
         # relative within each pair, as in the proposal.
-        r = r / (r.detach().median(dim=1, keepdim=True).values + 1e-12)
-        l_arap = (out["logk"].exp() * r - out["logk"]).mean()      # k*r - log k (no collapse to k=0)
+        med = r.detach().median(dim=1, keepdim=True).values + 1e-12
+        k = out["logk"].exp()
+        if cfg.arap_flow == "sqrt":
+            l_arap = ((k * (r.detach() / med) - out["logk"]).mean()           # stiffness side
+                      + (k.detach() * r.clamp_min(1e-12).sqrt()).mean())     # flow side
+        elif cfg.arap_flow == "ratio":
+            l_arap = (k * (r / med) - out["logk"]).mean()      # k*r - log k (no collapse to k=0)
+        else:
+            raise ValueError(f"arap_flow must be 'ratio' or 'sqrt', got {cfg.arap_flow!r}")
         if episode is not None:
             summ = torch.cat([out["logk"].mean(1, keepdim=True) * 0.2, F.normalize(out["z"], dim=-1)], -1)
             l_epi = episode_consistency(summ, episode)
