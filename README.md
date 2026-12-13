@@ -109,18 +109,36 @@ unmodified in `baselines/Neural_Scene_Flow_Prior/`. The PhysTwin baseline's
 adapter and scorer are in `baselines/PhysTwin/` (see its README). For reference, the last in-repo run (val, 32 pairs,
 2048 points, `frame_gap=5`; `joint` was NSFP + a per-pair StiffnessMLP, also removed):
 
-| arm | EPE (m) | Acc1mm | Acc2mm | θ | θ moving |
-|-----|--------:|-------:|-------:|---:|---------:|
-| zero  | 0.00385 | 0.290 | 0.447 | 1.571 | n/a |
-| nsfp  | 0.00130 | 0.617 | 0.799 | 0.474 | 0.292 |
-| joint | 0.00132 | 0.622 | 0.796 | 0.487 | 0.297 |
+| arm | EPE (m) | Acc1mm | Acc2mm |
+|-----|--------:|-------:|-------:|
+| zero  | 0.00385 | 0.290 | 0.447 |
+| nsfp  | 0.00130 | 0.617 | 0.799 |
+| joint | 0.00132 | 0.622 | 0.796 |
 
-**Quote EPE and the angle error, not AccS/AccR.** KITTI's 0.05 / 0.1 m thresholds exceed
+**Quote EPE and Acc1mm/Acc2mm, not AccS/AccR.** KITTI's 0.05 / 0.1 m thresholds exceed
 the entire motion in this dataset and are trivially 1.0 for every arm that moves at all;
 they are kept only for comparability with the NSFP paper. `Acc1mm`/`Acc2mm` and the
-`_rel` columns are the informative ones. Angles are reported twice because a point with
-zero ground-truth or zero predicted flow gives a 0/0 angle — `θ` counts those as π/2
-(NSFP's convention), `θ moving` excludes them.
+`_rel` columns are the informative ones.
+
+## Demo
+
+`demo/demo.py` predicts the flow between two point clouds with a trained model and scores it
+(EPE, Acc 1 mm / 2 mm, all points and moving points, against a zero-flow baseline).
+`demo/` holds two real Deform360 frames (`010-orange-cloth/episode_0`, frames 000180 and 000185,
+gap tau = 5, 9,806 points each, metres, key `pts`; ~60% of the points move by more than 1 mm).
+Row i is the same particle in both files, so the ground-truth flow is `pc_t_plus_tau - pc_t`.
+
+```bash
+python demo/demo.py --ckpt ckpt/run --pc1 demo/pc_t.npz --pc2 demo/pc_t_plus_tau.npz \
+    --gt-from-rows --device 0 --plot demo/result.png
+python demo/demo.py --smoke      # no checkpoint, no GPU: random weights, checks the script only
+```
+
+`--device 0` / `--device 1` picks that GPU (default: GPU 0 if CUDA is available, else CPU; `cpu` also works).
+pc1 and pc2 are subsampled to 2048 points with independent index sets, as in training.
+Use `--gt flow.npy` instead of `--gt-from-rows` for clouds that are not row-aligned.
+Outputs: `demo_out.npz` (clouds, predicted flow, GT flow, log k) and the optional plot.
+PTv3 needs a GPU (spconv / flash-attn).
 
 ## Stiffness
 
